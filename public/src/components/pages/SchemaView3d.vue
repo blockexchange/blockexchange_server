@@ -24,8 +24,12 @@ const breadcrumb = computed(() => [
 
 const detail_link = computed(() => `/schema/${props.username}/${props.name}`);
 
-const viewer = useTemplateRef<InstanceType<typeof SchemaViewer>>("viewer");
-const exporting = ref(false);
+type SchemaViewerInstance = InstanceType<typeof SchemaViewer>;
+type ExportLabel = "glTF" | "PNG";
+
+const viewer = useTemplateRef<SchemaViewerInstance>("viewer");
+// the running export, if any
+const exporting = ref<ExportLabel | null>(null);
 
 // media file names the viewer requested so far (adding a known name doesn't trigger an update)
 const used_media = ref(new Set<string>());
@@ -36,29 +40,33 @@ const missing_media = ref(new Set<string>());
 const add_unknown_node = (name: string) => unknown_nodes.value.add(name);
 const add_missing_media = (filename: string) => missing_media.value.add(filename);
 
-const export_error = ref<string | null>(null);
+const export_error = ref<{ label: ExportLabel; message: string } | null>(null);
 
-const export_gltf = async () => {
+// runs an export of the viewer and downloads its result, only one export at a time
+const run_export = async (label: ExportLabel, filename: string, fn: (v: SchemaViewerInstance) => Promise<Blob>) => {
 	if (!viewer.value || exporting.value) {
 		return;
 	}
-	exporting.value = true;
+	exporting.value = label;
 	export_error.value = null;
 	try {
-		const blob = await viewer.value.export_gltf();
+		const blob = await fn(viewer.value);
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement("a");
 		link.href = url;
-		link.download = `${props.name}.glb`;
+		link.download = filename;
 		link.click();
 		setTimeout(() => URL.revokeObjectURL(url), 0);
 	} catch (e) {
-		console.error("glTF export failed", e);
-		export_error.value = e instanceof Error ? e.message : String(e);
+		console.error(`${label} export failed`, e);
+		export_error.value = { label, message: e instanceof Error ? e.message : String(e) };
 	} finally {
-		exporting.value = false;
+		exporting.value = null;
 	}
 };
+
+const export_gltf = () => run_export("glTF", `${props.name}.glb`, v => v.export_gltf());
+const export_png = () => run_export("PNG", `${props.name}.png`, v => v.export_png());
 
 const fetch_search_result = async () => {
 	const r = await schema_search({
@@ -89,10 +97,15 @@ const fetch_data = () => ({
 					</div>
 				</div>
 				<div class="d-flex gap-2">
-					<button type="button" class="btn btn-outline-primary" :disabled="exporting" @click="export_gltf"
+					<button type="button" class="btn btn-outline-primary" :disabled="!!exporting" @click="export_png"
+						title="Download the current view as PNG image">
+						<i class="fa" :class="exporting == 'PNG' ? 'fa-spinner fa-spin' : 'fa-image'"></i>
+						{{ exporting == "PNG" ? "Exporting..." : "Export PNG" }}
+					</button>
+					<button type="button" class="btn btn-outline-primary" :disabled="!!exporting" @click="export_gltf"
 						title="Download the schematic as binary glTF (.glb), e.g. for blender">
-						<i class="fa" :class="exporting ? 'fa-spinner fa-spin' : 'fa-download'"></i>
-						{{ exporting ? "Exporting..." : "Export glTF" }}
+						<i class="fa" :class="exporting == 'glTF' ? 'fa-spinner fa-spin' : 'fa-download'"></i>
+						{{ exporting == "glTF" ? "Exporting..." : "Export glTF" }}
 					</button>
 					<router-link :to="detail_link" class="btn btn-outline-secondary">
 						<i class="fa fa-arrow-left"></i> Back
@@ -100,7 +113,7 @@ const fetch_data = () => ({
 				</div>
 			</div>
 			<div class="alert alert-danger" v-if="export_error">
-				glTF export failed: {{ export_error }}
+				{{ export_error.label }} export failed: {{ export_error.message }}
 			</div>
 			<div class="card overflow-hidden">
 				<schema-viewer ref="viewer" :schema="data.search_result.schema"

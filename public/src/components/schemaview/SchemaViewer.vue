@@ -38,7 +38,15 @@ const export_gltf = async (): Promise<Blob> => {
 	return viewer.exportGLTF({ minPos: bounds.min, maxPos: bounds.max });
 };
 
-defineExpose({ export_gltf });
+// PNG of the current camera view, at the resolution of the canvas
+const export_png = async (): Promise<Blob> => {
+	if (!viewer) {
+		throw new Error("viewer not ready");
+	}
+	return viewer.screenshot();
+};
+
+defineExpose({ export_gltf, export_png });
 </script>
 
 <template>
