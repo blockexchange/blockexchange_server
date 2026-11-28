@@ -143,9 +143,29 @@ func TestMediafileGitSource(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, []string{"mediasource_b.png"}, names)
 
+	// the unlicensed upsert leaves files with a licensed source untouched and replaces the others
+	assert.NoError(t, mr.UpsertUnlicensedMediafiles([]*types.Mediafile{
+		{Name: "mediasource_b.png", Data: []byte{9}},
+		{Name: "mediasource_c.png", Data: []byte{9}},
+		{Name: "mediasource_d.png", Data: []byte{9}},
+	}))
+	for name, expected := range map[string][]byte{
+		"mediasource_b.png": {2, 3},
+		"mediasource_c.png": {9},
+		"mediasource_d.png": {9},
+	} {
+		mf, err := mr.GetMediafileByName(name)
+		assert.NoError(t, err)
+		assert.Equal(t, expected, mf.Data, name)
+	}
+	mf, err := mr.GetMediafileByName("mediasource_b.png")
+	assert.NoError(t, err)
+	assert.Equal(t, src.ID, *mf.GitMediaSourceID)
+	defer mr.RemoveMediafile("mediasource_c.png")
+
 	// removing the source removes its files
 	assert.NoError(t, repos.GitMediaSourceRepo.Delete(src.ID))
-	mf, err := mr.GetMediafileByName("mediasource_b.png")
+	mf, err = mr.GetMediafileByName("mediasource_b.png")
 	assert.NoError(t, err)
 	assert.Nil(t, mf)
 }

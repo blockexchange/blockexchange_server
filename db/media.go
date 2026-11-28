@@ -166,3 +166,16 @@ func (r *MediaRepository) UpsertMediafiles(list []*types.Mediafile) error {
 	}
 	return r.g.Clauses(clause.OnConflict{UpdateAll: true}).CreateInBatches(list, 50).Error
 }
+
+// inserts or replaces the given media files (by name), existing files with a media license (from their git source) are left untouched
+func (r *MediaRepository) UpsertUnlicensedMediafiles(list []*types.Mediafile) error {
+	if len(list) == 0 {
+		return nil
+	}
+	return r.g.Clauses(clause.OnConflict{
+		UpdateAll: true,
+		Where: clause.Where{Exprs: []clause.Expression{clause.Expr{
+			SQL: "not exists (select 1 from git_media_source s where s.id = mediafile.git_media_source_id and coalesce(s.media_license, '') <> '')",
+		}}},
+	}).CreateInBatches(list, 50).Error
+}

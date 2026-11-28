@@ -145,7 +145,8 @@ func (c *Core) syncLuantiMedia(conn *types.LuantiMediaConnection) (string, error
 	if err != nil {
 		return "", fmt.Errorf("store node definitions: %w", err)
 	}
-	err = c.repos.MediaRepo.UpsertMediafiles(res.Mediafiles)
+	// media files with a license from a git source are not overwritten
+	err = c.repos.MediaRepo.UpsertUnlicensedMediafiles(res.Mediafiles)
 	if err != nil {
 		return "", fmt.Errorf("store media files: %w", err)
 	}
