@@ -6,6 +6,7 @@ import LoadingBlock from "../LoadingBlock.vue";
 import EmptyState from "../EmptyState.vue";
 import SchemaViewer from "../schemaview/SchemaViewer.vue";
 import SchemaMediaLicenses from "../schemaview/SchemaMediaLicenses.vue";
+import SchemaMissingMedia from "../schemaview/SchemaMissingMedia.vue";
 import { START, USERS, USER_DETAIL, SCHEMA_DETAIL, SCHEMA_VIEW_3D } from "../../util/breadcrumbs";
 
 import { schema_search } from "../../api/schema";
@@ -29,6 +30,11 @@ const exporting = ref(false);
 // media file names the viewer requested so far (adding a known name doesn't trigger an update)
 const used_media = ref(new Set<string>());
 const add_media = (filename: string) => used_media.value.add(filename);
+// node names without a definition and media files that don't exist
+const unknown_nodes = ref(new Set<string>());
+const missing_media = ref(new Set<string>());
+const add_unknown_node = (name: string) => unknown_nodes.value.add(name);
+const add_missing_media = (filename: string) => missing_media.value.add(filename);
 
 const export_error = ref<string | null>(null);
 
@@ -97,7 +103,8 @@ const fetch_data = () => ({
 				glTF export failed: {{ export_error }}
 			</div>
 			<div class="card overflow-hidden">
-				<schema-viewer ref="viewer" :schema="data.search_result.schema" @media="add_media"/>
+				<schema-viewer ref="viewer" :schema="data.search_result.schema"
+					@media="add_media" @unknown_node="add_unknown_node" @missing_media="add_missing_media"/>
 			</div>
 			<p class="small text-muted-bx mt-2 mb-0">
 				Click into the view to look around: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move,
@@ -105,6 +112,7 @@ const fetch_data = () => ({
 				Nodes without a known definition are shown as unknown blocks.
 			</p>
 			<schema-media-licenses class="mt-3" :names="used_media"/>
+			<schema-missing-media class="mt-3" :unknown_nodes="unknown_nodes" :missing_media="missing_media"/>
 		</template>
 	</loading-block>
 </template>

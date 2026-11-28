@@ -9,9 +9,12 @@ const props = defineProps<{
 	schema: Schema;
 }>();
 
-// emitted with every media file name the viewer requests (may repeat)
+// media: every media file name the viewer requests (may repeat)
+// missing_media: requested media files that don't exist, unknown_node: node names without a definition
 const emit = defineEmits<{
 	media: [filename: string];
+	missing_media: [filename: string];
+	unknown_node: [name: string];
 }>();
 
 const container = useTemplateRef<HTMLDivElement>("container");
@@ -19,7 +22,11 @@ let viewer: Viewer | null = null;
 
 // the viewer releases its resources once the element is removed from the document
 onMounted(() => {
-	viewer = createView(container.value!, create_schema_viewer_options(props.schema, filename => emit("media", filename)));
+	viewer = createView(container.value!, create_schema_viewer_options(props.schema, {
+		media: filename => emit("media", filename),
+		missing_media: filename => emit("missing_media", filename),
+		unknown_node: name => emit("unknown_node", name)
+	}));
 });
 
 // exports the whole schematic (not only the loaded mapblocks) as binary glTF

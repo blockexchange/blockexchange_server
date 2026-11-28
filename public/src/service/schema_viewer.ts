@@ -157,9 +157,18 @@ export const get_schema_bounds = (schema: Schema) => ({
 	}
 });
 
+// callbacks for the lookups of the viewer, failed requests are not reported as unknown / missing
+export interface SchemaViewerListener {
+	// every media file name the viewer requests (may repeat)
+	media?(filename: string): void;
+	// requested media files that don't exist
+	missing_media?(filename: string): void;
+	// node names without a definition
+	unknown_node?(name: string): void;
+}
+
 // options for "createView" that load the schematic parts in chunks and the node definitions and media in batches
-// on_media is called with every media file name the viewer requests
-export function create_schema_viewer_options(schema: Schema, on_media?: (filename: string) => void): ViewerOptions {
+export function create_schema_viewer_options(schema: Schema, listener: SchemaViewerListener = {}): ViewerOptions {
 	// raw parts by node offset, kept to reload mapblocks that came into range again
 	const parts = new Map<string, SchemaPart>();
 	// pending or finished chunk requests by chunk origin
@@ -194,11 +203,21 @@ export function create_schema_viewer_options(schema: Schema, on_media?: (filenam
 	const max_extent = Math.max(bounds.max.x, bounds.max.y, bounds.max.z) + 1;
 
 	return {
-		getNodeDefinitions: async name => BUILTIN_NODES.get(name) ?? get_nodedefinition(name),
+		getNodeDefinitions: async name => {
+			const def = BUILTIN_NODES.get(name) ?? await get_nodedefinition(name);
+			if (!def) {
+				listener.unknown_node?.(name);
+			}
+			return def;
+		},
 		getMapblock: get_mapblock,
-		getMedia: filename => {
-			on_media?.(filename);
-			return get_media(filename);
+		getMedia: async filename => {
+			listener.media?.(filename);
+			const blob = await get_media(filename);
+			if (!blob) {
+				listener.missing_media?.(filename);
+			}
+			return blob;
 		},
 		minPos: bounds.min,
 		maxPos: bounds.max,
