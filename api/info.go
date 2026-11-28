@@ -74,7 +74,8 @@ func (api *Api) GetInfo(w http.ResponseWriter, req *http.Request) {
 	cfg := api.cfg
 	info := Info{
 		VersionMajor: 1,
-		VersionMinor: 2,
+		// 1.2: schemapart chunks, 1.3: schema mtimes batch (POST /api/schema/mtimes)
+		VersionMinor: 3,
 		Name:         cfg.Name,
 		Owner:        cfg.Owner,
 		BaseURL:      cfg.BaseURL,

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -196,4 +197,43 @@ func TestSchemaCreateAndDownload(t *testing.T) {
 	assert.NotNil(t, schema3)
 	assert.Equal(t, schema2.Description, schema3.Description)
 
+}
+
+func TestGetSchemaMtimes(t *testing.T) {
+	api := NewTestApi(t)
+	user := testutils.CreateUser(api.UserRepo, t, nil)
+	schema1 := testutils.CreateSchema(api.SchemaRepo, t, user, &types.Schema{
+		UID: uuid.NewString(), Name: testutils.CreateName(10), Mtime: 1000,
+	})
+	schema2 := testutils.CreateSchema(api.SchemaRepo, t, user, &types.Schema{
+		UID: uuid.NewString(), Name: testutils.CreateName(10), Mtime: 2000,
+	})
+	unknown := uuid.NewString()
+
+	w, r := testutils.CreatePOSTRequest(t, nil, []string{schema1.UID, schema2.UID, unknown})
+	api.GetSchemaMtimes(w, r)
+	assert.Equal(t, 200, w.Result().StatusCode)
+	mtimes := map[string]int64{}
+	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &mtimes))
+	assert.Equal(t, map[string]int64{schema1.UID: 1000, schema2.UID: 2000}, mtimes)
+
+	// empty list
+	w, r = testutils.CreatePOSTRequest(t, nil, []string{})
+	api.GetSchemaMtimes(w, r)
+	assert.Equal(t, 200, w.Result().StatusCode)
+	assert.Equal(t, "{}", strings.TrimSpace(w.Body.String()))
+
+	// invalid uid
+	w, r = testutils.CreatePOSTRequest(t, nil, []string{schema1.UID, "not-a-uuid"})
+	api.GetSchemaMtimes(w, r)
+	assert.Equal(t, 400, w.Result().StatusCode)
+
+	// too many uids
+	uids := make([]string, 1001)
+	for i := range uids {
+		uids[i] = uuid.NewString()
+	}
+	w, r = testutils.CreatePOSTRequest(t, nil, uids)
+	api.GetSchemaMtimes(w, r)
+	assert.Equal(t, 400, w.Result().StatusCode)
 }

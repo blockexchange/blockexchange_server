@@ -23,6 +23,28 @@ func (r *SchemaRepository) GetSchemaByUsernameAndName(username, schemaname strin
 	return FindSingle[types.Schema](r.g.Where("user_uid = (select uid from public.user where name = ?)", username).Where("name = ?", schemaname))
 }
 
+// GetSchemaMtimes returns the mtimes of the given schemas (uid -> mtime), unknown uids are omitted.
+// the schema mtime is the mtime of the latest schemapart change (see SchemaPartRepository.UpdateWithNextMtime)
+func (r *SchemaRepository) GetSchemaMtimes(uids []string) (map[string]int64, error) {
+	result := map[string]int64{}
+	if len(uids) == 0 {
+		return result, nil
+	}
+
+	rows := []struct {
+		UID   string
+		Mtime int64
+	}{}
+	err := r.g.Model(&types.Schema{}).Select("uid", "mtime").Where("uid in ?", uids).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		result[row.UID] = row.Mtime
+	}
+	return result, nil
+}
+
 func (r *SchemaRepository) CreateSchema(schema *types.Schema) error {
 	if schema.UID == "" {
 		schema.UID = uuid.NewString()
