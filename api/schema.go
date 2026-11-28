@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/sirupsen/logrus"
 )
@@ -36,6 +37,32 @@ func (api Api) GetSchema(w http.ResponseWriter, r *http.Request) {
 	api.incrementViewStats(schema.UID, r)
 
 	SendJson(w, schema)
+}
+
+const maxSchemaMtimesBatchSize = 1000
+
+// GetSchemaMtimes returns the mtimes of multiple schemas, used by clients to poll synced schemas for changes
+// request: json array of schema uids, response: json object uid -> mtime (unknown uids are omitted)
+func (api Api) GetSchemaMtimes(w http.ResponseWriter, r *http.Request) {
+	uids := []string{}
+	err := json.NewDecoder(r.Body).Decode(&uids)
+	if err != nil {
+		SendError(w, http.StatusBadRequest, fmt.Sprintf("json error: %s", err.Error()))
+		return
+	}
+	if len(uids) > maxSchemaMtimesBatchSize {
+		SendError(w, http.StatusBadRequest, fmt.Sprintf("too many uids: %d, max: %d", len(uids), maxSchemaMtimesBatchSize))
+		return
+	}
+	for _, uid := range uids {
+		if uuid.Validate(uid) != nil {
+			SendError(w, http.StatusBadRequest, fmt.Sprintf("invalid uid: '%s'", uid))
+			return
+		}
+	}
+
+	mtimes, err := api.SchemaRepo.GetSchemaMtimes(uids)
+	Send(w, mtimes, err)
 }
 
 func (api Api) CreateSchema(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
