@@ -50,6 +50,7 @@ func (api *Api) SetupRoutes(r *mux.Router, cfg *types.Config) {
 	r.HandleFunc("/api/media/mediafile", api.Secure(api.CreateOrUpdateMediafiles)).Methods(http.MethodPost)
 	r.HandleFunc("/api/media/mediafile", api.GetMediafileInfos).Methods(http.MethodGet)
 	r.HandleFunc("/api/media/mediafile-batch", api.GetMediafilesBatch).Methods(http.MethodPost)
+	r.HandleFunc("/api/media/mediafile-info-batch", api.GetMediafileInfosBatch).Methods(http.MethodPost)
 	r.HandleFunc("/api/media/mediafile-count", api.CountMediafiles).Methods(http.MethodGet)
 	r.HandleFunc("/api/media/mediafile/{name}", api.GetMediafile).Methods(http.MethodGet)
 	r.HandleFunc("/api/media/mediafile/{name}", api.Secure(api.DeleteMediafile)).Methods(http.MethodDelete)

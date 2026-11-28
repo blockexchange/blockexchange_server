@@ -9,12 +9,17 @@ const props = defineProps<{
 	schema: Schema;
 }>();
 
+// emitted with every media file name the viewer requests (may repeat)
+const emit = defineEmits<{
+	media: [filename: string];
+}>();
+
 const container = useTemplateRef<HTMLDivElement>("container");
 let viewer: Viewer | null = null;
 
 // the viewer releases its resources once the element is removed from the document
 onMounted(() => {
-	viewer = createView(container.value!, create_schema_viewer_options(props.schema));
+	viewer = createView(container.value!, create_schema_viewer_options(props.schema, filename => emit("media", filename)));
 });
 
 // exports the whole schematic (not only the loaded mapblocks) as binary glTF

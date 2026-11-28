@@ -5,6 +5,7 @@ import BreadCrumb from "../Breadcrumb.vue";
 import LoadingBlock from "../LoadingBlock.vue";
 import EmptyState from "../EmptyState.vue";
 import SchemaViewer from "../schemaview/SchemaViewer.vue";
+import SchemaMediaLicenses from "../schemaview/SchemaMediaLicenses.vue";
 import { START, USERS, USER_DETAIL, SCHEMA_DETAIL, SCHEMA_VIEW_3D } from "../../util/breadcrumbs";
 
 import { schema_search } from "../../api/schema";
@@ -24,6 +25,11 @@ const detail_link = computed(() => `/schema/${props.username}/${props.name}`);
 
 const viewer = useTemplateRef<InstanceType<typeof SchemaViewer>>("viewer");
 const exporting = ref(false);
+
+// media file names the viewer requested so far (adding a known name doesn't trigger an update)
+const used_media = ref(new Set<string>());
+const add_media = (filename: string) => used_media.value.add(filename);
+
 const export_error = ref<string | null>(null);
 
 const export_gltf = async () => {
@@ -91,13 +97,14 @@ const fetch_data = () => ({
 				glTF export failed: {{ export_error }}
 			</div>
 			<div class="card overflow-hidden">
-				<schema-viewer ref="viewer" :schema="data.search_result.schema"/>
+				<schema-viewer ref="viewer" :schema="data.search_result.schema" @media="add_media"/>
 			</div>
 			<p class="small text-muted-bx mt-2 mb-0">
 				Click into the view to look around: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move,
 				<kbd>Space</kbd> / <kbd>Shift</kbd> up and down, <kbd>E</kbd> faster, <kbd>Esc</kbd> releases the mouse.
 				Nodes without a known definition are shown as unknown blocks.
 			</p>
+			<schema-media-licenses class="mt-3" :names="used_media"/>
 		</template>
 	</loading-block>
 </template>

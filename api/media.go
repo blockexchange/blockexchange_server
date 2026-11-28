@@ -164,6 +164,26 @@ func (api Api) GetMediafileInfos(w http.ResponseWriter, r *http.Request) {
 	Send(w, m, err)
 }
 
+// returns the media file infos (without data) for a json array of file names, unknown names are skipped
+// the optional "license" query param filters by media license
+func (api Api) GetMediafileInfosBatch(w http.ResponseWriter, r *http.Request) {
+	names, ok := parseNameBatch(w, r)
+	if !ok {
+		return
+	}
+	if len(names) == 0 {
+		Send(w, []*types.MediafileInfo{}, nil)
+		return
+	}
+	q := parseMediaQuery(r)
+	q.Names = names
+	q.Query = ""
+	q.Limit = -1
+	q.Offset = 0
+	list, err := api.MediaRepo.SearchMediafileInfos(q)
+	Send(w, list, err)
+}
+
 func (api Api) CountMediafiles(w http.ResponseWriter, r *http.Request) {
 	c, err := api.MediaRepo.CountMediafiles(parseMediaQuery(r))
 	Send(w, c, err)

@@ -132,6 +132,16 @@ func TestMediafileGitSource(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, int64(4), c)
 
+	// name filter, combined with the license filter
+	infos, err = mr.SearchMediafileInfos(db.MediaQuery{Names: []string{"mediasource_b.png", "mediasource_c.png", "mediasource_d.png", "unknown.png"}, License: &with, Limit: -1})
+	assert.NoError(t, err)
+	assert.Equal(t, 1, len(infos))
+	assert.Equal(t, "mediasource_b.png", infos[0].Name)
+	assert.Equal(t, "CC-BY-SA-4.0", *infos[0].MediaLicense)
+	infos, err = mr.SearchMediafileInfos(db.MediaQuery{Names: []string{"mediasource_a.png", "mediasource_d.png"}, Limit: -1})
+	assert.NoError(t, err)
+	assert.Equal(t, 2, len(infos))
+
 	names, err := mr.GetMediafileNamesBySource(src.ID)
 	assert.NoError(t, err)
 	assert.Equal(t, []string{"mediasource_a.png", "mediasource_b.png"}, names)

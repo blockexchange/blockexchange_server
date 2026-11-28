@@ -37,6 +37,14 @@ export const get_mediafiles_batch = (names: string[]) => fetch_json_checked<Medi
 	body: JSON.stringify(names)
 });
 
+// returns the media file infos (without data) for the given file names (max 1000), unknown names are skipped
+// license: true for files with a media license only, false for files without one
+export const get_mediafile_infos_batch = (names: string[], license?: boolean) => fetch_json_checked<MediafileInfo[]>(
+	`/api/media/mediafile-info-batch?${to_params({ license })}`, {
+		method: "POST",
+		body: JSON.stringify(names)
+	});
+
 export const count_mediafiles = (query: MediaQuery = {}) => fetch_json<number>(`/api/media/mediafile-count?${to_params(query)}`);
 
 export const get_mediafile_raw_url = (name: string) => `/api/media/mediafile/${encodeURIComponent(name)}?raw=true`;

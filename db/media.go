@@ -15,8 +15,10 @@ type MediaQuery struct {
 	Query string
 	// media files only: true matches files with a media license, false files without one, nil all
 	License *bool
-	Limit   int
-	Offset  int
+	// media files only: exact file names, nil matches all
+	Names  []string
+	Limit  int
+	Offset int
 }
 
 var likeEscaper = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
@@ -81,6 +83,9 @@ func applyMediafileFilter(g *gorm.DB, q MediaQuery) *gorm.DB {
 	g = g.Joins("left join git_media_source s on s.id = mediafile.git_media_source_id")
 	if q.Query != "" {
 		g = g.Where("mediafile.name ilike ?", "%"+likeEscaper.Replace(q.Query)+"%")
+	}
+	if q.Names != nil {
+		g = g.Where("mediafile.name in ?", q.Names)
 	}
 	if q.License != nil {
 		if *q.License {

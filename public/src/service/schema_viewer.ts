@@ -158,7 +158,8 @@ export const get_schema_bounds = (schema: Schema) => ({
 });
 
 // options for "createView" that load the schematic parts in chunks and the node definitions and media in batches
-export function create_schema_viewer_options(schema: Schema): ViewerOptions {
+// on_media is called with every media file name the viewer requests
+export function create_schema_viewer_options(schema: Schema, on_media?: (filename: string) => void): ViewerOptions {
 	// raw parts by node offset, kept to reload mapblocks that came into range again
 	const parts = new Map<string, SchemaPart>();
 	// pending or finished chunk requests by chunk origin
@@ -195,7 +196,10 @@ export function create_schema_viewer_options(schema: Schema): ViewerOptions {
 	return {
 		getNodeDefinitions: async name => BUILTIN_NODES.get(name) ?? get_nodedefinition(name),
 		getMapblock: get_mapblock,
-		getMedia: get_media,
+		getMedia: filename => {
+			on_media?.(filename);
+			return get_media(filename);
+		},
 		minPos: bounds.min,
 		maxPos: bounds.max,
 		viewRange: max_extent > VIEW_RANGE_THRESHOLD ? VIEW_RANGE : null
