@@ -29,6 +29,10 @@ type Api struct {
 
 func (a *Api) Stop() {
 	a.Running.Store(false)
+	// ends the waiting long polls (they respond with the current mtimes), new ones don't wait anymore
+	if a.SchemaChanges != nil {
+		a.SchemaChanges.WakeAll()
+	}
 }
 
 func NewApi(repos *db.Repositories, cfg *types.Config) (*Api, *mux.Router, error) {

@@ -75,8 +75,9 @@ func (api *Api) GetInfo(w http.ResponseWriter, req *http.Request) {
 	info := Info{
 		VersionMajor: 1,
 		// 1.2: schemapart chunks, 1.3: schema mtimes batch (POST /api/schema/mtimes),
-		// 1.4: media file infos batch (POST /api/media/mediafile-info-batch)
-		VersionMinor: 4,
+		// 1.4: media file infos batch (POST /api/media/mediafile-info-batch),
+		// 1.5: schema mtimes long polling (POST /api/schema/mtimes?wait=<seconds> with uid -> known mtime)
+		VersionMinor: 5,
 		Name:         cfg.Name,
 		Owner:        cfg.Owner,
 		BaseURL:      cfg.BaseURL,

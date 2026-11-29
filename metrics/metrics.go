@@ -140,3 +140,10 @@ var WasmProxyBytes = promauto.NewCounterVec(prometheus.CounterOpts{
 	Name: "bx_wasm_proxy_bytes_total",
 	Help: "Bytes tunneled through the wasm http proxy (in: from the client, out: to the client)",
 }, []string{"direction"})
+
+// schema mtime long polling
+
+var SchemaMtimeWaiters = promauto.NewGauge(prometheus.GaugeOpts{
+	Name: "bx_schema_mtime_waiters",
+	Help: "Number of waiting schema mtime long poll requests",
+})
