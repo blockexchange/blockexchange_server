@@ -2,10 +2,9 @@ package db_test
 
 import (
 	"blockexchange/types"
-	"fmt"
-	"math/rand"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -13,13 +12,13 @@ func TestSchemaWasmState(t *testing.T) {
 	repos := CreateTestDatabase(t)
 
 	createUser := func() *types.User {
-		u := &types.User{Name: fmt.Sprintf("test_%d", rand.Intn(100000)), Type: types.UserTypeLocal}
+		u := &types.User{Name: "test_" + uuid.NewString(), Type: types.UserTypeLocal}
 		assert.NoError(t, repos.UserRepo.CreateUser(u))
 		return u
 	}
 	owner := createUser()
 	admin := createUser()
-	s := &types.Schema{UserUID: owner.UID, Name: fmt.Sprintf("test_%d", rand.Intn(100000))}
+	s := &types.Schema{UserUID: owner.UID, Name: "test_" + uuid.NewString()}
 	assert.NoError(t, repos.SchemaRepo.CreateSchema(s))
 
 	state, err := repos.SchemaWasmStateRepo.Get(s.UID, owner.UID)

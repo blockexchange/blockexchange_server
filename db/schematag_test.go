@@ -2,8 +2,6 @@ package db_test
 
 import (
 	"blockexchange/types"
-	"fmt"
-	"math/rand"
 	"testing"
 
 	"github.com/google/uuid"
@@ -14,7 +12,7 @@ func TestGetSchemaTagsByIDs(t *testing.T) {
 	repos := CreateTestDatabase(t)
 
 	u := &types.User{
-		Name: fmt.Sprintf("test_%d", rand.Intn(10000)),
+		Name: "test_" + uuid.NewString(),
 	}
 	assert.NoError(t, repos.UserRepo.CreateUser(u))
 	s := &types.Schema{
@@ -31,10 +29,10 @@ func TestGetSchemaTagsByIDs(t *testing.T) {
 	}
 	assert.NoError(t, repos.SchemaRepo.CreateSchema(s2))
 
-	t1 := &types.Tag{Name: fmt.Sprintf("tag_%d", rand.Intn(10000))}
+	t1 := &types.Tag{Name: "tag_" + uuid.NewString()}
 	assert.NoError(t, repos.TagRepo.Create(t1))
 
-	t2 := &types.Tag{Name: fmt.Sprintf("tag_%d", rand.Intn(10000))}
+	t2 := &types.Tag{Name: "tag_" + uuid.NewString()}
 	assert.NoError(t, repos.TagRepo.Create(t2))
 
 	st1 := &types.SchemaTag{TagUID: t1.UID, SchemaUID: s.UID}

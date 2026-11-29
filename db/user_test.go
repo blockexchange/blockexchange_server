@@ -2,10 +2,9 @@ package db_test
 
 import (
 	"blockexchange/types"
-	"fmt"
-	"math/rand"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -13,7 +12,7 @@ func TestUserBio(t *testing.T) {
 	repos := CreateTestDatabase(t)
 
 	u := &types.User{
-		Name: fmt.Sprintf("test_%d", rand.Intn(100000)),
+		Name: "test_" + uuid.NewString(),
 		Type: types.UserTypeLocal,
 	}
 	assert.NoError(t, repos.UserRepo.CreateUser(u))
