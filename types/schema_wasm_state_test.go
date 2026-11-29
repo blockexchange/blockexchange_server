@@ -18,6 +18,7 @@ func TestWasmPlayerStateValidation(t *testing.T) {
 			WieldIndex: 8,
 			Inventory:  map[string][]string{"main": {"default:stone 99", "", "default:pick_mese 1 1200"}, "craft": {}},
 			WorldEdit:  &WasmWorldEditState{Pos1: &Vector3{}, Pos2: &Vector3{X: 19, Y: 9, Z: 29}},
+			Meta:       map[string]string{"skybox:skybox": "dark", "hud_flags.x-1": ""},
 		}
 	}
 	assert.NoError(t, valid().ValidateContent())
@@ -35,6 +36,14 @@ func TestWasmPlayerStateValidation(t *testing.T) {
 		"list name":      func(s *WasmPlayerState) { s.Inventory["Main;x"] = nil },
 		"list too large": func(s *WasmPlayerState) { s.Inventory["main"] = make([]string, WasmStateMaxListSize+1) },
 		"item too long":  func(s *WasmPlayerState) { s.Inventory["main"][0] = strings.Repeat("x", WasmStateMaxItemString+1) },
+		"meta key":       func(s *WasmPlayerState) { s.Meta["bad key;"] = "" },
+		"meta key long":  func(s *WasmPlayerState) { s.Meta[strings.Repeat("k", 65)] = "" },
+		"meta value":     func(s *WasmPlayerState) { s.Meta["skybox:skybox"] = strings.Repeat("x", WasmStateMaxMetaValue+1) },
+		"too many meta keys": func(s *WasmPlayerState) {
+			for i := range WasmStateMaxMetaKeys {
+				s.Meta[strings.Repeat("m", i+1)] = ""
+			}
+		},
 		"too many lists": func(s *WasmPlayerState) {
 			for i := range WasmStateMaxLists {
 				s.Inventory[strings.Repeat("l", i+1)] = nil
@@ -68,6 +77,7 @@ func TestWasmPlayerStateValidation(t *testing.T) {
 		assert.Nil(t, stripped.Position)
 		assert.Nil(t, stripped.WorldEdit)
 		assert.Equal(t, s.Inventory, stripped.Inventory)
+		assert.Equal(t, s.Meta, stripped.Meta)
 		assert.Error(t, s.ValidatePositions(schema), name)
 	}
 }

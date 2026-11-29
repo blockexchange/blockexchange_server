@@ -10,7 +10,7 @@ import (
 	"github.com/gorilla/mux"
 )
 
-// player state of the luanti wasm client (position, inventory), per schematic and user.
+// player state of the luanti wasm client (position, inventory, player meta), per schematic and user.
 // Saved by the blockexchange mod (with the token of bx_provision.json) and restored through the config pack
 
 // max size of the json body of a saved state

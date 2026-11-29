@@ -368,6 +368,7 @@ func TestWasmBuiltinAndConfigPack(t *testing.T) {
 		Yaw:        1.25,
 		WieldIndex: 3,
 		Inventory:  map[string][]string{"main": {"default:stone 99", ""}},
+		Meta:       map[string]string{"skybox:skybox": "dark"},
 	}
 	data, err = c.WasmConfigPack("a681b2e3-f44a-47e5-b862-5c4714709040", "my.jwt.token", deps.Manifest, player)
 	assert.NoError(t, err)

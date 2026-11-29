@@ -58,6 +58,7 @@ func TestWasmState(t *testing.T) {
 		WieldIndex: 4,
 		Inventory:  map[string][]string{"main": {"default:stone 99", "", "default:torch 10"}, "craft": {"", ""}},
 		WorldEdit:  &types.WasmWorldEditState{Pos1: &types.Vector3{}, Pos2: &types.Vector3{X: 19, Y: 9, Z: 29}},
+		Meta:       map[string]string{"skybox:skybox": "dark"},
 	}
 
 	// owner

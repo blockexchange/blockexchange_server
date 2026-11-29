@@ -15,9 +15,12 @@ const (
 	WasmStateMaxListSize    = 256
 	WasmStateMaxItemString  = 64 * 1024
 	WasmStateMaxWieldIndex  = 256
+	WasmStateMaxMetaKeys    = 64
+	WasmStateMaxMetaValue   = 8 * 1024
 )
 
 var wasmStateListNameRegex = regexp.MustCompile(`^[a-z0-9_]{1,32}$`)
+var wasmStateMetaKeyRegex = regexp.MustCompile(`^[A-Za-z0-9_:.\-]{1,64}$`)
 
 // worldedit region markers
 type WasmWorldEditState struct {
@@ -38,6 +41,8 @@ type WasmPlayerState struct {
 	// list name -> item strings (ItemStack:to_string(), "" for empty slots), nil: unchanged
 	Inventory map[string][]string `json:"inventory,omitempty"`
 	WorldEdit *WasmWorldEditState `json:"worldedit,omitempty"`
+	// player meta key -> value (player:get_meta(), for example "skybox:skybox"), nil: unchanged
+	Meta map[string]string `json:"meta,omitempty"`
 }
 
 type SchemaWasmState struct {
@@ -99,6 +104,17 @@ func (s *WasmPlayerState) ValidateContent() error {
 			if len(item) > WasmStateMaxItemString {
 				return fmt.Errorf("item string in inventory list '%s' is too long (max %d)", name, WasmStateMaxItemString)
 			}
+		}
+	}
+	if len(s.Meta) > WasmStateMaxMetaKeys {
+		return fmt.Errorf("too many meta keys (max %d)", WasmStateMaxMetaKeys)
+	}
+	for key, value := range s.Meta {
+		if !wasmStateMetaKeyRegex.MatchString(key) {
+			return fmt.Errorf("invalid meta key '%s'", key)
+		}
+		if len(value) > WasmStateMaxMetaValue {
+			return fmt.Errorf("value of meta key '%s' is too long (max %d)", key, WasmStateMaxMetaValue)
 		}
 	}
 	return nil

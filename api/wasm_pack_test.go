@@ -139,6 +139,7 @@ func TestWasmPackRoutes(t *testing.T) {
 		Yaw:       1,
 		Inventory: map[string][]string{"main": {"default:stone 99"}},
 		WorldEdit: &types.WasmWorldEditState{Pos1: &types.Vector3{X: 1}},
+		Meta:      map[string]string{"skybox:skybox": "dark"},
 	}
 	assert.NoError(t, a.SchemaWasmStateRepo.Set(&types.SchemaWasmState{SchemaUID: schema.UID, UserUID: owner.UID, State: player}))
 	assert.Equal(t, player, provision().Player)
@@ -148,9 +149,10 @@ func TestWasmPackRoutes(t *testing.T) {
 		Position:  &types.Vector3{X: 1000},
 		Inventory: map[string][]string{"main": {"default:stone 99"}},
 		WorldEdit: &types.WasmWorldEditState{Pos1: &types.Vector3{X: 1}},
+		Meta:      map[string]string{"skybox:skybox": "dark"},
 	}
 	assert.NoError(t, a.SchemaWasmStateRepo.Set(&types.SchemaWasmState{SchemaUID: schema.UID, UserUID: owner.UID, State: far}))
-	assert.Equal(t, &types.WasmPlayerState{Inventory: far.Inventory}, provision().Player)
+	assert.Equal(t, &types.WasmPlayerState{Inventory: far.Inventory, Meta: far.Meta}, provision().Player)
 
 	// unusable content: fresh start
 	assert.NoError(t, a.SchemaWasmStateRepo.Set(&types.SchemaWasmState{SchemaUID: schema.UID, UserUID: owner.UID, State: &types.WasmPlayerState{Yaw: 100}}))

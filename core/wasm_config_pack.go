@@ -42,7 +42,7 @@ type WasmProvision struct {
 	Position  WasmProvisionPosition `json:"position"`
 	// raw jwt of the user that loads the config pack
 	Token string `json:"token"`
-	// the blockexchange mod saves the player state (position, inventory) periodically, see api/wasm_state.go
+	// the blockexchange mod saves the player state (position, inventory, player meta) periodically, see api/wasm_state.go
 	SavePlayerState bool `json:"save_player_state"`
 	// saved state of the user, restored after the provisioning, nil: fresh start
 	Player *types.WasmPlayerState `json:"player,omitempty"`

@@ -77,8 +77,9 @@ func (api *Api) GetInfo(w http.ResponseWriter, req *http.Request) {
 		// 1.2: schemapart chunks, 1.3: schema mtimes batch (POST /api/schema/mtimes),
 		// 1.4: media file infos batch (POST /api/media/mediafile-info-batch),
 		// 1.5: schema mtimes long polling (POST /api/schema/mtimes?wait=<seconds> with uid -> known mtime),
-		// 1.6: player state of the wasm client (GET/PUT/DELETE /api/schema/{uid}/wasm/state)
-		VersionMinor: 6,
+		// 1.6: player state of the wasm client (GET/PUT/DELETE /api/schema/{uid}/wasm/state),
+		// 1.7: player meta in the wasm player state ("meta": key -> value)
+		VersionMinor: 7,
 		Name:         cfg.Name,
 		Owner:        cfg.Owner,
 		BaseURL:      cfg.BaseURL,
