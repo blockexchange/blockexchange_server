@@ -1,5 +1,5 @@
 import { fetch_json, fetch_json_checked } from "./util";
-import type { Schema, SchemaSearchRequest, SchemaSearchResponse, SchemaUpdateError } from "./types";
+import type { ErrorResponse, Schema, SchemaSearchRequest, SchemaSearchResponse, SchemaUpdateError, SchemaViewCamera } from "./types";
 
 export const schema_search = (search: SchemaSearchRequest) => fetch_json<SchemaSearchResponse[]>(`/api/search/schema`, {
 	method: "POST",
@@ -35,4 +35,13 @@ export const schema_delete = (schema_uid: string) => fetch_json<boolean>(`/api/s
 
 export const schema_update_mods = (schema_uid: string) => fetch_json<string[]>(`/api/schema/${schema_uid}/mods/update`, {
 	method: "POST"
+});
+
+export const schema_set_view_camera = (schema_uid: string, camera: SchemaViewCamera) => fetch_json_checked<SchemaViewCamera, ErrorResponse>(`/api/schema/${schema_uid}/view_camera`, {
+	method: "PUT",
+	body: JSON.stringify(camera)
+});
+
+export const schema_reset_view_camera = (schema_uid: string) => fetch_json_checked<boolean, ErrorResponse>(`/api/schema/${schema_uid}/view_camera`, {
+	method: "DELETE"
 });

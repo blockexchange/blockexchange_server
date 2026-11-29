@@ -36,6 +36,20 @@ type Schema struct {
 	Views            int        `json:"views" gorm:"column:views"`
 	License          string     `json:"license" gorm:"column:license"`
 	Stars            int        `json:"stars" gorm:"column:stars"`
+	// start view of the 3d viewer, nil: viewer default
+	ViewCamera *SchemaViewCamera `json:"view_camera" gorm:"column:view_camera;serializer:json"`
+}
+
+type Vector3 struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	Z float64 `json:"z"`
+}
+
+// camera position and the point it looks at, in node coordinates relative to the schema origin
+type SchemaViewCamera struct {
+	Position Vector3 `json:"position"`
+	Target   Vector3 `json:"target"`
 }
 
 func (s *Schema) TableName() string {

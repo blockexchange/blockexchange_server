@@ -9,7 +9,9 @@ import SchemaMediaLicenses from "../schemaview/SchemaMediaLicenses.vue";
 import SchemaMissingMedia from "../schemaview/SchemaMissingMedia.vue";
 import { START, USERS, USER_DETAIL, SCHEMA_DETAIL, SCHEMA_VIEW_3D } from "../../util/breadcrumbs";
 
-import { schema_search } from "../../api/schema";
+import { schema_search, schema_set_view_camera, schema_reset_view_camera } from "../../api/schema";
+import { has_permission, get_user_uid } from "../../service/login";
+import type { ErrorResponse, Schema, SchemaViewCamera } from "../../api/types";
 
 const props = defineProps<{
 	username: string;
@@ -68,6 +70,50 @@ const run_export = async (label: ExportLabel, filename: string, fn: (v: SchemaVi
 const export_gltf = () => run_export("glTF", `${props.name}.glb`, v => v.export_gltf());
 const export_png = () => run_export("PNG", `${props.name}.png`, v => v.export_png());
 
+// the owner (or an admin) can save the current view as start view of the 3d viewer
+const allow_edit = (schema: Schema) => (get_user_uid() == schema.user_uid || has_permission("ADMIN"));
+
+const view_busy = ref(false);
+const view_saved = ref(false);
+const view_error = ref("");
+
+// 2 decimals are plenty for node coordinates
+const round = (v: number) => Math.round(v * 100) / 100;
+
+const run_view_update = async (fn: () => Promise<void>) => {
+	if (view_busy.value) {
+		return;
+	}
+	view_busy.value = true;
+	view_saved.value = false;
+	view_error.value = "";
+	try {
+		await fn();
+		view_saved.value = true;
+	} catch (e) {
+		view_error.value = (e as ErrorResponse).message ?? String(e);
+	} finally {
+		view_busy.value = false;
+	}
+};
+
+const set_start_view = (schema: Schema) => run_view_update(async () => {
+	const camera = viewer.value?.get_camera();
+	if (!camera) {
+		throw new Error("viewer not ready");
+	}
+	const rounded: SchemaViewCamera = {
+		position: { x: round(camera.position.x), y: round(camera.position.y), z: round(camera.position.z) },
+		target: { x: round(camera.target.x), y: round(camera.target.y), z: round(camera.target.z) }
+	};
+	schema.view_camera = await schema_set_view_camera(schema.uid, rounded);
+});
+
+const reset_start_view = (schema: Schema) => run_view_update(async () => {
+	await schema_reset_view_camera(schema.uid);
+	schema.view_camera = null;
+});
+
 const fetch_search_result = async () => {
 	const r = await schema_search({
 		schema_name: props.name,
@@ -96,7 +142,22 @@ const fetch_data = () => ({
 						by <router-link :to="'/user/' + username">{{ username }}</router-link> · 3D view
 					</div>
 				</div>
-				<div class="d-flex gap-2">
+				<div class="d-flex flex-wrap gap-2">
+					<template v-if="allow_edit(data.search_result.schema)">
+						<button type="button" class="btn btn-outline-success" :disabled="view_busy"
+							@click="set_start_view(data.search_result.schema)"
+							title="Save the current camera position and view direction as the start view of this schematic">
+							<i class="fa" :class="view_busy ? 'fa-spinner fa-spin' : 'fa-video'"></i>
+							Set start view
+						</button>
+						<button type="button" class="btn btn-outline-secondary" :disabled="view_busy"
+							v-if="data.search_result.schema.view_camera"
+							@click="reset_start_view(data.search_result.schema)"
+							title="Remove the saved start view, the viewer starts with an overview again">
+							<i class="fa fa-rotate-left"></i>
+							Reset start view
+						</button>
+					</template>
 					<button type="button" class="btn btn-outline-primary" :disabled="!!exporting" @click="export_png"
 						title="Download the current view as PNG image">
 						<i class="fa" :class="exporting == 'PNG' ? 'fa-spinner fa-spin' : 'fa-image'"></i>
@@ -115,6 +176,12 @@ const fetch_data = () => ({
 			<div class="alert alert-danger" v-if="export_error">
 				{{ export_error.label }} export failed: {{ export_error.message }}
 			</div>
+			<div class="alert alert-danger" v-if="view_error">
+				Saving the start view failed: {{ view_error }}
+			</div>
+			<div class="alert alert-success" v-if="view_saved">
+				Start view {{ data.search_result.schema.view_camera ? "saved" : "reset" }}, it is used the next time the 3D view is opened.
+			</div>
 			<div class="card overflow-hidden">
 				<schema-viewer ref="viewer" :schema="data.search_result.schema"
 					@media="add_media" @unknown_node="add_unknown_node" @missing_media="add_missing_media"/>
@@ -123,6 +190,9 @@ const fetch_data = () => ({
 				Click into the view to look around: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move,
 				<kbd>Space</kbd> / <kbd>Shift</kbd> up and down, <kbd>E</kbd> faster, <kbd>Esc</kbd> releases the mouse.
 				Nodes without a known definition are shown as unknown blocks.
+				<template v-if="allow_edit(data.search_result.schema)">
+					<b>Set start view</b> saves the current camera position and view direction as the start view for everyone.
+				</template>
 			</p>
 			<schema-media-licenses class="mt-3" :names="used_media"/>
 			<schema-missing-media class="mt-3" :unknown_nodes="unknown_nodes" :missing_media="missing_media"/>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue';
-import { createView, type Viewer } from "@buckaroobanzay/luanti-viewer";
+import { createView, type Viewer, type ViewerCamera } from "@buckaroobanzay/luanti-viewer";
 
 import { create_schema_viewer_options, get_schema_bounds } from "../../service/schema_viewer";
 import type { Schema } from "../../api/types";
@@ -19,15 +19,27 @@ const emit = defineEmits<{
 
 const container = useTemplateRef<HTMLDivElement>("container");
 let viewer: Viewer | null = null;
+// last reported camera of the viewer
+let current_camera: ViewerCamera | null = null;
 
 // the viewer releases its resources once the element is removed from the document
+// it starts at the saved view of the schematic, if any (only read on mount)
 onMounted(() => {
-	viewer = createView(container.value!, create_schema_viewer_options(props.schema, {
-		media: filename => emit("media", filename),
-		missing_media: filename => emit("missing_media", filename),
-		unknown_node: name => emit("unknown_node", name)
-	}));
+	viewer = createView(container.value!, {
+		...create_schema_viewer_options(props.schema, {
+			media: filename => emit("media", filename),
+			missing_media: filename => emit("missing_media", filename),
+			unknown_node: name => emit("unknown_node", name)
+		}),
+		camera: props.schema.view_camera ?? undefined,
+		events: {
+			camera: camera => current_camera = camera
+		}
+	});
 });
+
+// current camera position and look-at point (node coordinates), null until the viewer reported it
+const get_camera = (): ViewerCamera | null => current_camera;
 
 // exports the whole schematic (not only the loaded mapblocks) as binary glTF
 const export_gltf = async (): Promise<Blob> => {
@@ -46,7 +58,7 @@ const export_png = async (): Promise<Blob> => {
 	return viewer.screenshot();
 };
 
-defineExpose({ export_gltf, export_png });
+defineExpose({ export_gltf, export_png, get_camera });
 </script>
 
 <template>

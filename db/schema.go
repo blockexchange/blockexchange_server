@@ -2,6 +2,7 @@ package db
 
 import (
 	"blockexchange/types"
+	"encoding/json"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -56,6 +57,19 @@ func (r *SchemaRepository) CreateSchema(schema *types.Schema) error {
 // it is only changed with SchemaPartRepository.UpdateWithNextMtime, a stale value would break its uniqueness
 func (r *SchemaRepository) UpdateSchema(schema *types.Schema) error {
 	return r.g.Omit("mtime").Updates(schema).Error
+}
+
+// sets the start view of the 3d viewer, nil clears it (UpdateSchema skips nil values), leaves the mtime as is
+func (r *SchemaRepository) UpdateViewCamera(uid string, camera *types.SchemaViewCamera) error {
+	var value any // sql null
+	if camera != nil {
+		data, err := json.Marshal(camera)
+		if err != nil {
+			return err
+		}
+		value = string(data)
+	}
+	return r.g.Model(&types.Schema{}).Where("uid = ?", uid).Update("view_camera", value).Error
 }
 
 func (r *SchemaRepository) IncrementViews(uid string) error {

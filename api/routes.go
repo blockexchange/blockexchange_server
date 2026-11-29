@@ -89,6 +89,8 @@ func (api *Api) SetupRoutes(r *mux.Router, cfg *types.Config) {
 	r.HandleFunc("/api/schema/{schema_uid}", api.Secure(api.UpdateSchema)).Methods(http.MethodPut)
 	r.HandleFunc("/api/schema/{schema_uid}/update", api.Secure(api.UpdateSchemaInfo)).Methods(http.MethodPost)
 	r.HandleFunc("/api/schema/{schema_uid}/tags", api.Secure(api.UpdateSchemaTags)).Methods(http.MethodPost)
+	r.HandleFunc("/api/schema/{schema_uid}/view_camera", api.Secure(api.SetSchemaViewCamera)).Methods(http.MethodPut)
+	r.HandleFunc("/api/schema/{schema_uid}/view_camera", api.Secure(api.DeleteSchemaViewCamera)).Methods(http.MethodDelete)
 
 	r.HandleFunc("/api/collection", api.Secure(api.CreateOrUpdateCollection)).Methods(http.MethodPost)
 	r.HandleFunc("/api/collection/by-username/{username}", api.GetCollectionsByUsername).Methods(http.MethodGet)

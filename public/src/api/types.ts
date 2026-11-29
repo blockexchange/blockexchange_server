@@ -131,6 +131,21 @@ export interface Schema {
 	views: number;
 	license: string;
 	stars: number;
+	// start view of the 3d viewer, null: viewer default
+	view_camera: SchemaViewCamera | null;
+}
+
+export interface Vector3 {
+	x: number;
+	y: number;
+	z: number;
+}
+
+// camera position and the point it looks at, node coordinates relative to the schema origin
+// (same shape as the ViewerCamera of the luanti-viewer)
+export interface SchemaViewCamera {
+	position: Vector3;
+	target: Vector3;
 }
 
 export interface SchemaUpdateError {

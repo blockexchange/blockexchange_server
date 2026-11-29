@@ -3,6 +3,7 @@ package db
 import (
 	"blockexchange/types"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -180,6 +181,7 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 		"views",
 		"license",
 		"stars",
+		"view_camera",
 		"(select u.name from public.user u where u.uid = user_uid)",
 		"(select c.name from collection c where c.uid = collection_uid)",
 		"array(select sm.mod_name from schemamod sm where sm.schema_uid = uid)::text[]",
@@ -201,6 +203,7 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 			Tags:   []string{},
 			Mods:   []string{},
 		}
+		var view_camera []byte // jsonb, nil if null
 		err = rows.Scan(
 			&e.Schema.UID,
 			&e.Schema.Type,
@@ -220,6 +223,7 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 			&e.Schema.Views,
 			&e.Schema.License,
 			&e.Schema.Stars,
+			&view_camera,
 			&e.Username,
 			&e.CollectionName,
 			pq.Array(&e.Mods),
@@ -228,6 +232,14 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 
 		if err != nil {
 			return nil, err
+		}
+
+		if view_camera != nil {
+			e.Schema.ViewCamera = &types.SchemaViewCamera{}
+			err = json.Unmarshal(view_camera, e.Schema.ViewCamera)
+			if err != nil {
+				return nil, fmt.Errorf("invalid view_camera of schema %s: %w", e.Schema.UID, err)
+			}
 		}
 
 		list = append(list, e)
