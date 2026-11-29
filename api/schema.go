@@ -2,10 +2,12 @@ package api
 
 import (
 	"blockexchange/core"
+	"blockexchange/metrics"
 	"blockexchange/types"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -41,15 +43,47 @@ func (api Api) GetSchema(w http.ResponseWriter, r *http.Request) {
 
 const maxSchemaMtimesBatchSize = 1000
 
-// GetSchemaMtimes returns the mtimes of multiple schemas, used by clients to poll synced schemas for changes
-// request: json array of schema uids, response: json object uid -> mtime (unknown uids are omitted)
+// long polling limits of POST /api/schema/mtimes?wait=<seconds>
+var (
+	// upper limit of the wait parameter, below the usual reverse proxy timeouts
+	MaxSchemaMtimesWait = 30 * time.Second
+	// time to collect more changes after the first one (a save uploads many schemaparts in a row)
+	SchemaMtimesDebounce = 200 * time.Millisecond
+	// waiting requests at the same time, the requests above it are answered without waiting
+	MaxSchemaMtimesWaiters = 5000
+)
+
+// GetSchemaMtimes returns the mtimes of multiple schemas, used by clients to poll synced schemas for changes.
+//
+// request: json array of schema uids, or json object uid -> mtime known by the client
+// response: json object uid -> mtime (unknown uids are omitted)
+//
+// With the object request and ?wait=<seconds> the request is a long poll: if all the mtimes match the known ones
+// (0 for unknown schemas) it waits for a change of one of the schemas (or the wait time) before responding.
 func (api Api) GetSchemaMtimes(w http.ResponseWriter, r *http.Request) {
-	uids := []string{}
-	err := json.NewDecoder(r.Body).Decode(&uids)
+	var body json.RawMessage
+	err := json.NewDecoder(r.Body).Decode(&body)
 	if err != nil {
 		SendError(w, http.StatusBadRequest, fmt.Sprintf("json error: %s", err.Error()))
 		return
 	}
+
+	// uid -> mtime known by the client (nil: plain request)
+	var known map[string]int64
+	uids := []string{}
+	if len(body) > 0 && body[0] == '{' {
+		err = json.Unmarshal(body, &known)
+		for uid := range known {
+			uids = append(uids, uid)
+		}
+	} else {
+		err = json.Unmarshal(body, &uids)
+	}
+	if err != nil {
+		SendError(w, http.StatusBadRequest, fmt.Sprintf("json error: %s", err.Error()))
+		return
+	}
+
 	if len(uids) > maxSchemaMtimesBatchSize {
 		SendError(w, http.StatusBadRequest, fmt.Sprintf("too many uids: %d, max: %d", len(uids), maxSchemaMtimesBatchSize))
 		return
@@ -61,8 +95,71 @@ func (api Api) GetSchemaMtimes(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var wait time.Duration
+	if wait_param := r.URL.Query().Get("wait"); wait_param != "" {
+		seconds, err := strconv.Atoi(wait_param)
+		if err != nil || seconds < 0 {
+			SendError(w, http.StatusBadRequest, fmt.Sprintf("invalid wait parameter: '%s'", wait_param))
+			return
+		}
+		wait = min(time.Duration(seconds)*time.Second, MaxSchemaMtimesWait)
+	}
+
+	notifier := api.SchemaChanges
+	if known == nil || len(uids) == 0 || wait == 0 || notifier == nil || !api.Running.Load() ||
+		notifier.Count() >= MaxSchemaMtimesWaiters {
+		// plain request (or no waiting possible)
+		mtimes, err := api.SchemaRepo.GetSchemaMtimes(uids)
+		Send(w, mtimes, err)
+		return
+	}
+
+	// subscribe before reading the mtimes: a change in between wakes up the wait right away
+	changed, cancel := notifier.Subscribe(uids)
+	defer cancel()
+
 	mtimes, err := api.SchemaRepo.GetSchemaMtimes(uids)
+	if SendIfError(w, err) {
+		return
+	}
+	if mtimesChanged(known, mtimes) {
+		SendJson(w, mtimes)
+		return
+	}
+
+	metrics.SchemaMtimeWaiters.Inc()
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-changed:
+		// collect the following changes into the same response
+		select {
+		case <-time.After(SchemaMtimesDebounce):
+		case <-r.Context().Done():
+		}
+	case <-timer.C:
+	case <-r.Context().Done():
+	}
+	metrics.SchemaMtimeWaiters.Dec()
+
+	if r.Context().Err() != nil {
+		// client gone
+		return
+	}
+
+	// the current mtimes, unchanged on a timeout (or a spurious wakeup), the client polls again
+	mtimes, err = api.SchemaRepo.GetSchemaMtimes(uids)
 	Send(w, mtimes, err)
+}
+
+// true if a mtime differs from the known one (missing schemas have mtime 0)
+func mtimesChanged(known, mtimes map[string]int64) bool {
+	for uid, known_mtime := range known {
+		if mtimes[uid] != known_mtime {
+			return true
+		}
+	}
+	return false
 }
 
 func (api Api) CreateSchema(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {

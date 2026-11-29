@@ -1,13 +1,17 @@
 package api_test
 
 import (
+	"blockexchange/api"
+	"blockexchange/db"
 	"blockexchange/testutils"
 	"blockexchange/types"
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -236,4 +240,128 @@ func TestGetSchemaMtimes(t *testing.T) {
 	w, r = testutils.CreatePOSTRequest(t, nil, uids)
 	api.GetSchemaMtimes(w, r)
 	assert.Equal(t, 400, w.Result().StatusCode)
+}
+
+// saves a schemapart with the next schema mtime (like the schemapart upload)
+func saveSchemaPart(t *testing.T, api *api.Api, schema *types.Schema) int64 {
+	var mtime int64
+	err := api.SchemaPartRepo.UpdateWithNextMtime(schema.UID, func(repo *db.SchemaPartRepository, m int64) error {
+		mtime = m
+		return repo.CreateOrUpdateSchemaPart(&types.SchemaPart{
+			SchemaUID: schema.UID, Mtime: m, Data: []byte{0x01}, MetaData: []byte{0x02},
+		})
+	})
+	assert.NoError(t, err)
+	return mtime
+}
+
+func longPollSchemaMtimes(t *testing.T, a *api.Api, wait string, known map[string]int64) (*httptest.ResponseRecorder, map[string]int64, time.Duration) {
+	w, r := testutils.CreatePOSTRequest(t, nil, known)
+	r.URL.RawQuery = "wait=" + wait
+	start := time.Now()
+	a.GetSchemaMtimes(w, r)
+	elapsed := time.Since(start)
+	mtimes := map[string]int64{}
+	if w.Result().StatusCode == 200 {
+		assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &mtimes))
+	}
+	return w, mtimes, elapsed
+}
+
+func TestGetSchemaMtimesLongPoll(t *testing.T) {
+	a := NewTestApi(t)
+	user := testutils.CreateUser(a.UserRepo, t, nil)
+	schema1 := testutils.CreateSchema(a.SchemaRepo, t, user, &types.Schema{
+		UID: uuid.NewString(), Name: testutils.CreateName(10), Mtime: 1000,
+	})
+	schema2 := testutils.CreateSchema(a.SchemaRepo, t, user, &types.Schema{
+		UID: uuid.NewString(), Name: testutils.CreateName(10), Mtime: 2000,
+	})
+	unknown := uuid.NewString()
+
+	// object request without wait: plain response
+	w, mtimes, _ := longPollSchemaMtimes(t, a, "", map[string]int64{schema1.UID: 1000})
+	assert.Equal(t, 200, w.Result().StatusCode)
+	assert.Equal(t, map[string]int64{schema1.UID: 1000}, mtimes)
+
+	// outdated known mtime: responds right away
+	w, mtimes, elapsed := longPollSchemaMtimes(t, a, "10", map[string]int64{schema1.UID: 999, schema2.UID: 2000})
+	assert.Equal(t, 200, w.Result().StatusCode)
+	assert.Equal(t, map[string]int64{schema1.UID: 1000, schema2.UID: 2000}, mtimes)
+	assert.Less(t, elapsed, time.Second)
+
+	// deleted (unknown) schema with a known mtime: responds right away
+	_, mtimes, elapsed = longPollSchemaMtimes(t, a, "10", map[string]int64{unknown: 1234})
+	assert.Equal(t, map[string]int64{}, mtimes)
+	assert.Less(t, elapsed, time.Second)
+
+	// up to date: waits for the timeout
+	_, mtimes, elapsed = longPollSchemaMtimes(t, a, "1", map[string]int64{schema1.UID: 1000, unknown: 0})
+	assert.Equal(t, map[string]int64{schema1.UID: 1000}, mtimes)
+	assert.GreaterOrEqual(t, elapsed, time.Second)
+
+	// up to date: a change wakes it up
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		saveSchemaPart(t, a, schema2)
+	}()
+	_, mtimes, elapsed = longPollSchemaMtimes(t, a, "10", map[string]int64{schema1.UID: 1000, schema2.UID: 2000})
+	assert.Equal(t, int64(1000), mtimes[schema1.UID])
+	assert.Greater(t, mtimes[schema2.UID], int64(2000))
+	assert.GreaterOrEqual(t, elapsed, 300*time.Millisecond)
+	assert.Less(t, elapsed, 5*time.Second)
+
+	// invalid wait parameter
+	w, _, _ = longPollSchemaMtimes(t, a, "abc", map[string]int64{schema1.UID: 1000})
+	assert.Equal(t, 400, w.Result().StatusCode)
+	w, _, _ = longPollSchemaMtimes(t, a, "-1", map[string]int64{schema1.UID: 1000})
+	assert.Equal(t, 400, w.Result().StatusCode)
+
+	// invalid uid in the object
+	w, _, _ = longPollSchemaMtimes(t, a, "1", map[string]int64{"not-a-uuid": 0})
+	assert.Equal(t, 400, w.Result().StatusCode)
+}
+
+// the changes of a burst arrive in the same response
+func TestGetSchemaMtimesLongPollDebounce(t *testing.T) {
+	a := NewTestApi(t)
+	user := testutils.CreateUser(a.UserRepo, t, nil)
+	schema := testutils.CreateSchema(a.SchemaRepo, t, user, nil)
+	start_mtime := saveSchemaPart(t, a, schema)
+
+	last_mtime := make(chan int64, 1)
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		var mtime int64
+		for range 3 {
+			mtime = saveSchemaPart(t, a, schema)
+			time.Sleep(20 * time.Millisecond)
+		}
+		last_mtime <- mtime
+	}()
+	_, mtimes, _ := longPollSchemaMtimes(t, a, "10", map[string]int64{schema.UID: start_mtime})
+	assert.Equal(t, <-last_mtime, mtimes[schema.UID])
+}
+
+// a client disconnect ends the wait without a response
+func TestGetSchemaMtimesLongPollDisconnect(t *testing.T) {
+	a := NewTestApi(t)
+	user := testutils.CreateUser(a.UserRepo, t, nil)
+	schema := testutils.CreateSchema(a.SchemaRepo, t, user, &types.Schema{
+		UID: uuid.NewString(), Name: testutils.CreateName(10), Mtime: 1000,
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	w, r := testutils.CreatePOSTRequest(t, nil, map[string]int64{schema.UID: 1000})
+	r = r.WithContext(ctx)
+	r.URL.RawQuery = "wait=10"
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		cancel()
+	}()
+	start := time.Now()
+	a.GetSchemaMtimes(w, r)
+	assert.Less(t, time.Since(start), 5*time.Second)
+	assert.Equal(t, 0, w.Body.Len())
+	assert.Equal(t, 0, a.SchemaChanges.Count())
 }

@@ -28,16 +28,19 @@ var (
 	MaxIdleConns = 5
 )
 
-func Init() (*Repositories, error) {
-	// main pg url
-	url := fmt.Sprintf(
+// connection string of the database, from the PG* environment variables
+func connStr() string {
+	return fmt.Sprintf(
 		"user=%s password=%s port=%s host=%s dbname=%s sslmode=disable",
 		os.Getenv("PGUSER"),
 		os.Getenv("PGPASSWORD"),
 		os.Getenv("PGPORT"),
 		os.Getenv("PGHOST"),
 		os.Getenv("PGDATABASE"))
+}
 
+func Init() (*Repositories, error) {
+	url := connStr()
 	fmt.Printf("Connecting to %s\n", url)
 
 	// one pool for gorm, the migrations, the plain sql queries and pglock (lib/pq: pglock and pq.Array depend on it)
@@ -76,7 +79,16 @@ func Init() (*Repositories, error) {
 		return nil, fmt.Errorf("cannot create table: %v", err)
 	}
 
-	return NewRepositories(g, db, pgl), nil
+	// schema mtime changes (long polling), a dedicated connection outside of the pool
+	notifier := NewSchemaChangeNotifier()
+	err = notifier.Listen(url)
+	if err != nil {
+		return nil, fmt.Errorf("schema change listener: %v", err)
+	}
+
+	repos := NewRepositories(g, db, pgl)
+	repos.SchemaChanges = notifier
+	return repos, nil
 }
 
 // runs the migrations on a dedicated connection, released to the pool afterwards

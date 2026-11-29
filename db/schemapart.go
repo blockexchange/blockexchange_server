@@ -19,6 +19,7 @@ type SchemaPartRepository struct {
 // and the by-mtime paging (mtime > ?) can't skip parts with the same mtime. The update locks the schema row
 // until the transaction is committed: concurrent changes to the same schema are serialized and become visible
 // in mtime order (a reader never sees a newer mtime before an older one is committed).
+// On commit the waiters of the schema changes are notified (SchemaChangeChannel).
 func (r *SchemaPartRepository) UpdateWithNextMtime(schema_uid string, fn func(repo *SchemaPartRepository, mtime int64) error) error {
 	return r.g.Transaction(func(tx *gorm.DB) error {
 		var mtime int64
@@ -29,6 +30,11 @@ func (r *SchemaPartRepository) UpdateWithNextMtime(schema_uid string, fn func(re
 		}
 		if mtime == 0 {
 			return fmt.Errorf("schema not found: %s", schema_uid)
+		}
+		// wakes up the mtime long polls, postgres delivers it only on commit (see SchemaChangeNotifier)
+		err = tx.Exec("select pg_notify(?, ?)", SchemaChangeChannel, schema_uid).Error
+		if err != nil {
+			return err
 		}
 		return fn(&SchemaPartRepository{g: tx}, mtime)
 	})
