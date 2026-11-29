@@ -1,6 +1,10 @@
 package types
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+)
 
 type SchemaUpdateError struct {
 	NameTaken   bool `json:"name_taken"`
@@ -50,6 +54,25 @@ type Vector3 struct {
 type SchemaViewCamera struct {
 	Position Vector3 `json:"position"`
 	Target   Vector3 `json:"target"`
+}
+
+// checks that the position (node coordinates relative to the schema origin) is a finite value
+// inside the schema area, extended on every side by the largest schema dimension plus margin
+func (s *Schema) CheckPosition(name string, v Vector3, margin int) error {
+	m := float64(max(s.SizeX, s.SizeY, s.SizeZ) + margin)
+	for _, c := range []struct {
+		axis  string
+		value float64
+		size  int
+	}{{"x", v.X, s.SizeX}, {"y", v.Y, s.SizeY}, {"z", v.Z, s.SizeZ}} {
+		if math.IsNaN(c.value) || math.IsInf(c.value, 0) {
+			return fmt.Errorf("%s.%s is not a number", name, c.axis)
+		}
+		if c.value < -m || c.value > float64(c.size)+m {
+			return fmt.Errorf("%s.%s is out of range", name, c.axis)
+		}
+	}
+	return nil
 }
 
 func (s *Schema) TableName() string {

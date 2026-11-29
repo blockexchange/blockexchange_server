@@ -2,6 +2,7 @@ package core
 
 import (
 	"archive/tar"
+	"blockexchange/types"
 	"bytes"
 	_ "embed"
 	"encoding/json"
@@ -41,10 +42,13 @@ type WasmProvision struct {
 	Position  WasmProvisionPosition `json:"position"`
 	// raw jwt of the user that loads the config pack
 	Token string `json:"token"`
+	// saved state of the user (position, inventory), restored after the provisioning, nil: fresh start
+	Player *types.WasmPlayerState `json:"player,omitempty"`
 }
 
-// world.mt, map_meta.txt, bx_provision.json and minetest.conf for the given schematic, user token and dependency pack, small and generated per request
-func (c *Core) WasmConfigPack(schema_uid, token string, deps *WasmPackManifest) ([]byte, error) {
+// world.mt, map_meta.txt, bx_provision.json and minetest.conf for the given schematic, user token, dependency pack
+// and player state (optional), small and generated per request
+func (c *Core) WasmConfigPack(schema_uid, token string, deps *WasmPackManifest, player *types.WasmPlayerState) ([]byte, error) {
 	buf := bytes.NewBuffer(nil)
 	zw, err := zstd.NewWriter(buf)
 	if err != nil {
@@ -70,7 +74,7 @@ func (c *Core) WasmConfigPack(schema_uid, token string, deps *WasmPackManifest) 
 	if err != nil {
 		return nil, err
 	}
-	provision, err := json.MarshalIndent(&WasmProvision{SchemaUID: schema_uid, Token: token}, "", "\t")
+	provision, err := json.MarshalIndent(&WasmProvision{SchemaUID: schema_uid, Token: token, Player: player}, "", "\t")
 	if err != nil {
 		return nil, err
 	}

@@ -110,6 +110,9 @@ func (api *Api) SetupRoutes(r *mux.Router, cfg *types.Config) {
 	r.HandleFunc("/api/schema/{schema_uid}/wasm/config", api.Secure(api.GetWasmConfigPack)).Methods(http.MethodGet)
 	r.HandleFunc("/api/schema/{schema_uid}/wasm/builtin", api.Secure(api.GetWasmBuiltinPack)).Methods(http.MethodGet)
 	r.HandleFunc("/api/schema/{schema_uid}/wasm/ws", api.Secure(api.WasmWebsocket)).Methods(http.MethodGet)
+	r.HandleFunc("/api/schema/{schema_uid}/wasm/state", api.Secure(api.GetWasmState)).Methods(http.MethodGet)
+	r.HandleFunc("/api/schema/{schema_uid}/wasm/state", api.Secure(api.SetWasmState)).Methods(http.MethodPut)
+	r.HandleFunc("/api/schema/{schema_uid}/wasm/state", api.Secure(api.DeleteWasmState)).Methods(http.MethodDelete)
 
 	r.HandleFunc("/api/schema/{schema_uid}/star", api.Secure(api.GetSchemaStar)).Methods(http.MethodGet)
 	r.HandleFunc("/api/schema/{schema_uid}/star/count", api.CountSchemaStars).Methods(http.MethodGet)

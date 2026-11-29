@@ -14,6 +14,7 @@ type Repositories struct {
 	SchemaPartRepo            *SchemaPartRepository
 	SchemaModRepo             *SchemaModRepository
 	SchemaModDependencyRepo   *SchemaModDependencyRepository
+	SchemaWasmStateRepo       *SchemaWasmStateRepository
 	SchemaSearchRepo          *SchemaSearchRepository
 	SchemaScreenshotRepo      *SchemaScreenshotRepository
 	TagRepo                   *TagRepository
@@ -37,6 +38,7 @@ func NewRepositories(g *gorm.DB, DB *sql.DB, pgl *pglock.Client) *Repositories {
 		SchemaPartRepo:            &SchemaPartRepository{g: g},
 		SchemaModRepo:             &SchemaModRepository{g: g},
 		SchemaModDependencyRepo:   &SchemaModDependencyRepository{g: g},
+		SchemaWasmStateRepo:       &SchemaWasmStateRepository{g: g},
 		SchemaSearchRepo:          &SchemaSearchRepository{DB: DB},
 		SchemaScreenshotRepo:      &SchemaScreenshotRepository{g: g},
 		TagRepo:                   &TagRepository{g: g},

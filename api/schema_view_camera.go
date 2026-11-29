@@ -4,7 +4,6 @@ import (
 	"blockexchange/types"
 	"encoding/json"
 	"fmt"
-	"math"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -15,26 +14,10 @@ const viewCameraMargin = 64
 
 // checks that the camera is usable for the schema: finite values, a direction and not too far off
 func validateViewCamera(schema *types.Schema, camera *types.SchemaViewCamera) error {
-	margin := float64(max(schema.SizeX, schema.SizeY, schema.SizeZ) + viewCameraMargin)
-	check := func(name string, v types.Vector3) error {
-		for _, c := range []struct {
-			axis  string
-			value float64
-			size  int
-		}{{"x", v.X, schema.SizeX}, {"y", v.Y, schema.SizeY}, {"z", v.Z, schema.SizeZ}} {
-			if math.IsNaN(c.value) || math.IsInf(c.value, 0) {
-				return fmt.Errorf("%s.%s is not a number", name, c.axis)
-			}
-			if c.value < -margin || c.value > float64(c.size)+margin {
-				return fmt.Errorf("%s.%s is out of range", name, c.axis)
-			}
-		}
-		return nil
-	}
-	if err := check("position", camera.Position); err != nil {
+	if err := schema.CheckPosition("position", camera.Position, viewCameraMargin); err != nil {
 		return err
 	}
-	if err := check("target", camera.Target); err != nil {
+	if err := schema.CheckPosition("target", camera.Target, viewCameraMargin); err != nil {
 		return err
 	}
 	if camera.Position == camera.Target {

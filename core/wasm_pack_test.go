@@ -329,7 +329,7 @@ func TestWasmBuiltinAndConfigPack(t *testing.T) {
 		assert.NotContains(t, name, "worldmods/blockexchange", name)
 	}
 
-	data, err := c.WasmConfigPack("a681b2e3-f44a-47e5-b862-5c4714709040", "my.jwt.token", deps.Manifest)
+	data, err := c.WasmConfigPack("a681b2e3-f44a-47e5-b862-5c4714709040", "my.jwt.token", deps.Manifest, nil)
 	assert.NoError(t, err)
 	entries = readPackData(t, data)
 
@@ -357,6 +357,22 @@ func TestWasmBuiltinAndConfigPack(t *testing.T) {
 	assert.Equal(t, "a681b2e3-f44a-47e5-b862-5c4714709040", provision.SchemaUID)
 	assert.Equal(t, core.WasmProvisionPosition{}, provision.Position)
 	assert.Equal(t, "my.jwt.token", provision.Token)
+	// fresh start: no player state
+	assert.Nil(t, provision.Player)
+	assert.NotContains(t, entries["luanti/worlds/world/bx_provision.json"], `"player"`)
+
+	// saved player state
+	player := &types.WasmPlayerState{
+		Position:   &types.Vector3{X: 1.5, Y: 2, Z: -3},
+		Yaw:        1.25,
+		WieldIndex: 3,
+		Inventory:  map[string][]string{"main": {"default:stone 99", ""}},
+	}
+	data, err = c.WasmConfigPack("a681b2e3-f44a-47e5-b862-5c4714709040", "my.jwt.token", deps.Manifest, player)
+	assert.NoError(t, err)
+	provision = &core.WasmProvision{}
+	assert.NoError(t, json.Unmarshal([]byte(readPackData(t, data)["luanti/worlds/world/bx_provision.json"]), provision))
+	assert.Equal(t, player, provision.Player)
 
 	conf := entries["luanti/minetest.conf"]
 	assert.Contains(t, conf, embedded("minetest.conf"))

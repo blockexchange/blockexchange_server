@@ -1,10 +1,14 @@
 package api_test
 
 import (
+	"archive/tar"
 	"blockexchange/api"
 	"blockexchange/core"
 	"blockexchange/testutils"
 	"blockexchange/types"
+	"bytes"
+	"encoding/json"
+	"io"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -12,8 +16,31 @@ import (
 	"testing"
 
 	"github.com/gorilla/mux"
+	"github.com/klauspost/compress/zstd"
 	"github.com/stretchr/testify/assert"
 )
+
+// a file of a pack (zstd compressed tar)
+func readPackFile(t *testing.T, data []byte, name string) []byte {
+	zr, err := zstd.NewReader(bytes.NewReader(data))
+	assert.NoError(t, err)
+	defer zr.Close()
+	tr := tar.NewReader(zr)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		assert.NoError(t, err)
+		if hdr.Name == name {
+			content, err := io.ReadAll(tr)
+			assert.NoError(t, err)
+			return content
+		}
+	}
+	t.Fatalf("%s not found in the pack", name)
+	return nil
+}
 
 // local repository with a single commit
 func createRepo(t *testing.T, dir string, files map[string]string) {
@@ -96,4 +123,36 @@ func TestWasmPackRoutes(t *testing.T) {
 		assert.Equal(t, 304, w.Code)
 		assert.Equal(t, 0, w.Body.Len())
 	}
+
+	// the saved state of the user is restored through bx_provision.json in the config pack
+	provision := func() *core.WasmProvision {
+		w := call(a.GetWasmConfigPack, owner, "")
+		assert.Equal(t, 200, w.Code)
+		p := &core.WasmProvision{}
+		assert.NoError(t, json.Unmarshal(readPackFile(t, w.Body.Bytes(), core.WasmPackWorldDir+"/bx_provision.json"), p))
+		return p
+	}
+	assert.Nil(t, provision().Player)
+
+	player := &types.WasmPlayerState{
+		Position:  &types.Vector3{X: 10, Y: 2, Z: 3},
+		Yaw:       1,
+		Inventory: map[string][]string{"main": {"default:stone 99"}},
+		WorldEdit: &types.WasmWorldEditState{Pos1: &types.Vector3{X: 1}},
+	}
+	assert.NoError(t, a.SchemaWasmStateRepo.Set(&types.SchemaWasmState{SchemaUID: schema.UID, UserUID: owner.UID, State: player}))
+	assert.Equal(t, player, provision().Player)
+
+	// positions outside the schema (resized since): only the rest is restored
+	far := &types.WasmPlayerState{
+		Position:  &types.Vector3{X: 1000},
+		Inventory: map[string][]string{"main": {"default:stone 99"}},
+		WorldEdit: &types.WasmWorldEditState{Pos1: &types.Vector3{X: 1}},
+	}
+	assert.NoError(t, a.SchemaWasmStateRepo.Set(&types.SchemaWasmState{SchemaUID: schema.UID, UserUID: owner.UID, State: far}))
+	assert.Equal(t, &types.WasmPlayerState{Inventory: far.Inventory}, provision().Player)
+
+	// unusable content: fresh start
+	assert.NoError(t, a.SchemaWasmStateRepo.Set(&types.SchemaWasmState{SchemaUID: schema.UID, UserUID: owner.UID, State: &types.WasmPlayerState{Yaw: 100}}))
+	assert.Nil(t, provision().Player)
 }
