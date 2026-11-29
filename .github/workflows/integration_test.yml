@@ -11,6 +11,10 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v7
 
+    - name: Install npm modules
+      run: |
+        cd public && npm ci && npm run lint && npm run build
+
     - name: Start postgres
       run: |
         docker compose up -d postgres
