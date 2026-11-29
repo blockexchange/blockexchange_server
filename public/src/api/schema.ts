@@ -45,3 +45,8 @@ export const schema_set_view_camera = (schema_uid: string, camera: SchemaViewCam
 export const schema_reset_view_camera = (schema_uid: string) => fetch_json_checked<boolean, ErrorResponse>(`/api/schema/${schema_uid}/view_camera`, {
 	method: "DELETE"
 });
+
+// discards the saved player state (position, inventory) of the "Edit Online" client, the next start is a fresh one
+export const schema_delete_wasm_state = (schema_uid: string) => fetch_json_checked<boolean, ErrorResponse>(`/api/schema/${schema_uid}/wasm/state`, {
+	method: "DELETE"
+});

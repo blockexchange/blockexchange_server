@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
-import { schema_search } from "../../api/schema";
+import { schema_delete_wasm_state, schema_search } from "../../api/schema";
 import { get_user_uid, has_permission } from "../../service/login";
 import { is_supported, start_luanti_client } from "../../util/luanti_wasm";
 
@@ -17,11 +17,31 @@ const canvas = ref<HTMLCanvasElement>();
 const progress = ref("schematic");
 const error = ref("");
 const running = ref(false);
+// set once the schematic is loaded
+const schema_uid = ref("");
+const resetting = ref(false);
 
 // full page load, tears down the client and leaves the isolated document
 const detail_url = computed(() => `/#/schema/${encodeURIComponent(props.username)}/${encodeURIComponent(props.name)}`);
 const close = () => location.assign(detail_url.value);
 const restart = () => location.reload();
+
+// discards the saved position and inventory (saved periodically by the blockexchange mod) and restarts
+async function start_fresh() {
+	if (!confirm("Discard your saved position and inventory and restart with a fresh world?")) {
+		return;
+	}
+	resetting.value = true;
+	try {
+		await schema_delete_wasm_state(schema_uid.value);
+	} catch (e) {
+		resetting.value = false;
+		alert(`Could not discard the saved state: ${(e as { message?: string })?.message || String(e)}`);
+		return;
+	}
+	// right away: the running client would save its state again
+	restart();
+}
 
 async function start() {
 	if (!is_supported()) {
@@ -37,6 +57,7 @@ async function start() {
 		throw new Error("only the owner of the schematic can edit it online");
 	}
 	document.title = `${schema.name} - Edit Online`;
+	schema_uid.value = schema.uid;
 
 	const uid = encodeURIComponent(schema.uid);
 	const ws_protocol = location.protocol == "https:" ? "wss:" : "ws:";
@@ -83,9 +104,13 @@ onBeforeUnmount(() => {
 			<div class="alert alert-warning mb-0" style="max-width: 600px;">
 				<i class="fa fa-triangle-exclamation"></i> {{ error }}
 			</div>
-			<div class="d-flex gap-2">
+			<div class="d-flex flex-wrap justify-content-center gap-2">
 				<button type="button" class="btn btn-outline-light" @click="restart">
 					<i class="fa fa-rotate-right"></i> Restart
+				</button>
+				<!-- a saved state could be the cause -->
+				<button type="button" class="btn btn-outline-light" @click="start_fresh" v-if="schema_uid" :disabled="resetting">
+					<i class="fa fa-eraser"></i> Start fresh
 				</button>
 				<button type="button" class="btn btn-light" @click="close">
 					<i class="fa fa-arrow-left"></i> Back to the schematic
@@ -100,10 +125,17 @@ onBeforeUnmount(() => {
 			<button type="button" class="btn btn-sm btn-outline-light" @click="close">Cancel</button>
 		</div>
 
-		<button type="button" class="btn btn-sm btn-dark bx-wasm-close" v-else @click="close" title="Close and go back to the schematic">
-			<i class="fa fa-xmark"></i>
-			<span class="visually-hidden">Close</span>
-		</button>
+		<div class="bx-wasm-toolbar d-flex gap-1" v-else>
+			<button type="button" class="btn btn-sm btn-dark" @click="start_fresh" :disabled="resetting"
+				title="Discard the saved position and inventory and restart">
+				<i class="fa fa-eraser"></i>
+				<span class="visually-hidden">Start fresh</span>
+			</button>
+			<button type="button" class="btn btn-sm btn-dark" @click="close" title="Close and go back to the schematic">
+				<i class="fa fa-xmark"></i>
+				<span class="visually-hidden">Close</span>
+			</button>
+		</div>
 	</div>
 </template>
 
@@ -135,13 +167,16 @@ onBeforeUnmount(() => {
 	text-align: center;
 	background: #111;
 }
-.bx-wasm-close {
+.bx-wasm-toolbar {
 	position: absolute;
 	top: 8px;
 	right: 8px;
+}
+.bx-wasm-toolbar .btn {
 	opacity: 0.6;
 }
-.bx-wasm-close:hover {
+.bx-wasm-toolbar .btn:hover,
+.bx-wasm-toolbar .btn:focus-visible {
 	opacity: 1;
 }
 </style>
