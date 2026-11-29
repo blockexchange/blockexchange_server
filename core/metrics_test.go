@@ -69,7 +69,8 @@ func TestWasmProxyMetrics(t *testing.T) {
 	assert.Equal(t, 1.0, http_conns())
 	assert.Equal(t, 1.0, rejected_http())
 	assert.Greater(t, bytes_in(), 0.0)
-	assert.Greater(t, bytes_out(), 0.0)
+	// the server counts written bytes after the websocket write returns, the client may see the response earlier
+	assert.Eventually(t, func() bool { return bytes_out() > 0 }, 5e9, 1e7)
 
 	ws = dialProxy(t, url, "PROXY IPV4 UDP 1.2.3.4 30000")
 	_, _, err := ws.ReadMessage()
