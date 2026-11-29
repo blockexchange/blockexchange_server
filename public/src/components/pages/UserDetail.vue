@@ -33,7 +33,8 @@ const count_entries = () => schema_count(search_body());
 <template>
 	<bread-crumb :items="breadcrumb"/>
 	<user-profile :username="username" :key="username">
-		<template #actions v-if="is_own">
+		<template #actions="{ user }" v-if="is_own">
+			<router-link to="/profile" class="btn btn-sm btn-outline-primary" v-if="!user.bio"><i class="fa fa-id-card"></i> Add a bio</router-link>
 			<router-link to="/import" class="btn btn-sm btn-success"><i class="fa fa-upload"></i> Import files</router-link>
 			<router-link :to="'/collections/' + username" class="btn btn-sm btn-outline-secondary" v-if="show_collections">
 				<i class="fa fa-object-group"></i> Collections

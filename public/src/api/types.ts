@@ -79,7 +79,10 @@ export interface User {
 	role: UserRole;
 	external_id: string | null;
 	avatar_url: string;
+	bio: string;
 }
+
+export const USER_BIO_MAX_LENGTH = 8000;
 
 export interface UserSearch {
 	name?: string;

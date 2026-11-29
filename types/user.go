@@ -21,6 +21,7 @@ type User struct {
 	Role       UserRole `json:"role" gorm:"column:role"`
 	ExternalID *string  `json:"external_id" gorm:"column:external_id"`
 	AvatarURL  string   `json:"avatar_url" gorm:"column:avatar_url"`
+	Bio        string   `json:"bio" gorm:"column:bio"`
 }
 
 func (u *User) TableName() string {
@@ -36,4 +37,11 @@ type UserSearch struct {
 type ChangePassword struct {
 	OldPassword string `json:"old_password"`
 	NewPassword string `json:"new_password"`
+}
+
+// max length of the user bio, in characters
+const UserBioMaxLength = 8000
+
+type UserBio struct {
+	Bio string `json:"bio"`
 }

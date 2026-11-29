@@ -2,6 +2,7 @@
 import { count_user_schema_stars, search_users } from "../api/user";
 import { schema_count } from "../api/schema";
 import type { User } from "../api/types";
+import { markdown } from "../util/markdown";
 
 import LoadingBlock from "./LoadingBlock.vue";
 
@@ -10,7 +11,7 @@ const props = defineProps<{
 }>();
 
 defineSlots<{
-	actions?(): unknown;
+	actions?(props: { user: User }): unknown;
 }>();
 
 async function fetch_user(): Promise<User & { stars: number }> {
@@ -58,8 +59,9 @@ const account_type = (t: string) => t == "LOCAL" ? "Block exchange account" : `L
 						<div class="small text-muted-bx">stars received</div>
 					</div>
 				</div>
+				<div class="w-100 markdown-body border-top pt-3" v-if="data.user.bio" v-html="markdown(data.user.bio)"></div>
 				<div class="w-100 d-flex flex-wrap gap-2" v-if="$slots.actions">
-					<slot name="actions"></slot>
+					<slot name="actions" :user="data.user"></slot>
 				</div>
 			</div>
 		</div>

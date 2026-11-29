@@ -44,3 +44,8 @@ func (r *UserRepository) CreateUser(user *types.User) error {
 func (r *UserRepository) UpdateUser(user *types.User) error {
 	return r.g.Updates(user).Error
 }
+
+// sets the bio, also when empty (UpdateUser skips zero values)
+func (r *UserRepository) UpdateBio(uid, bio string) error {
+	return r.g.Model(&types.User{}).Where("uid = ?", uid).Update("bio", bio).Error
+}

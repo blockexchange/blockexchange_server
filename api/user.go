@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"unicode/utf8"
 
 	"github.com/gorilla/mux"
 	"golang.org/x/crypto/bcrypt"
@@ -244,4 +245,39 @@ func (api *Api) UnlinkOauth(w http.ResponseWriter, r *http.Request, ctx *SecureC
 	user.Type = types.UserTypeLocal
 	err = api.UserRepo.UpdateUser(user)
 	Send(w, true, err)
+}
+
+func (api *Api) SetUserBio(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
+	vars := mux.Vars(r)
+	user_uid := vars["user_uid"]
+
+	if !ctx.HasPermission(types.JWTPermissionAdmin) && ctx.Claims.UserUID != user_uid {
+		SendError(w, 403, "unauthorized to change the bio of another user")
+		return
+	}
+
+	req := &types.UserBio{}
+	err := json.NewDecoder(r.Body).Decode(req)
+	if err != nil {
+		SendError(w, 400, fmt.Sprintf("json parse error: %s", err.Error()))
+		return
+	}
+	if utf8.RuneCountInString(req.Bio) > types.UserBioMaxLength {
+		SendError(w, 400, fmt.Sprintf("bio too long, max %d characters", types.UserBioMaxLength))
+		return
+	}
+
+	user, err := api.UserRepo.GetUserByUID(user_uid)
+	if err != nil {
+		SendError(w, 500, fmt.Sprintf("get user error: %s", err.Error()))
+		return
+	}
+	if user == nil {
+		SendError(w, 404, fmt.Sprintf("user not found: %s", user_uid))
+		return
+	}
+
+	err = api.UserRepo.UpdateBio(user_uid, req.Bio)
+	user.Bio = req.Bio
+	Send(w, user, err)
 }

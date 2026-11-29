@@ -5,6 +5,7 @@ import { get_claims } from "../../service/login";
 import PageHeader from "../PageHeader.vue";
 import EmptyState from "../EmptyState.vue";
 import UserRename from "../UserRename.vue";
+import UserBio from "../UserBio.vue";
 import AccessTokens from "../AccessTokens.vue";
 import ChangePassword from "../ChangePassword.vue";
 import UnlinkOauth from "../UnlinkOauth.vue";
@@ -25,6 +26,13 @@ const claims = computed(get_claims);
 
 	<div class="row justify-content-center" v-if="claims">
 		<div class="col-xl-10 d-flex flex-column gap-4">
+			<section class="card">
+				<div class="card-header"><i class="fa fa-id-card"></i> Bio</div>
+				<div class="card-body">
+					<user-bio :useruid="claims.user_uid"/>
+				</div>
+			</section>
+
 			<section class="card">
 				<div class="card-header"><i class="fa fa-key"></i> Access tokens</div>
 				<div class="card-body">

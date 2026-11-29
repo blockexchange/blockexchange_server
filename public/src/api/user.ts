@@ -1,5 +1,5 @@
-import { fetch_json } from "./util";
-import type { ChangePassword, User, UserSearch } from "./types";
+import { fetch_json, fetch_json_checked } from "./util";
+import type { ChangePassword, ErrorResponse, User, UserSearch } from "./types";
 
 export const count_users = () => fetch_json<number>(`/api/user-count`);
 
@@ -11,6 +11,11 @@ export const search_users = (search: UserSearch) => fetch_json<User[]>(`/api/use
 export const save_user = (user: User) => fetch_json<User>(`/api/user/${user.uid}`, {
 	method: "POST",
 	body: JSON.stringify(user)
+});
+
+export const set_user_bio = (uid: string, bio: string) => fetch_json_checked<User, ErrorResponse>(`/api/user/${uid}/bio`, {
+	method: "POST",
+	body: JSON.stringify({ bio })
 });
 
 export const get_user = (id: string) => fetch_json<User>(`/api/user/${id}`);

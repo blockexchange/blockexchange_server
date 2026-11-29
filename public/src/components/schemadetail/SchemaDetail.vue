@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { marked } from 'marked';
-import DOMPurify from 'dompurify';
 
 import format_size from "../../util/format_size";
+import { markdown } from "../../util/markdown";
 const format_date = (ts: number) => new Date(ts).toLocaleDateString();
 
 import ModalPrompt from "../ModalPrompt.vue";
@@ -147,7 +146,6 @@ async function delete_schema() {
 	await router.push(`/schema/${username.value}`);
 }
 
-const markdown = (txt: string) => DOMPurify.sanitize(marked.parse(txt, { async: false }) as string);
 </script>
 
 <template>
