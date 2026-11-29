@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import format_size from "../util/format_size";
 import EmptyState from "./EmptyState.vue";
+import CopyUidButton from "./CopyUidButton.vue";
 import type { Schema, SchemaSearchResponse } from "../api/types";
 
 withDefaults(defineProps<{
@@ -35,9 +36,12 @@ const schema_link = (entry: SchemaSearchResponse) => '/schema/' + entry.username
 			</div>
 			<div class="card-body pb-2">
 				<div class="d-flex justify-content-between align-items-start gap-2">
-					<h3 class="card-title">
-						<router-link :to="schema_link(entry)">{{ entry.schema.name }}</router-link>
-					</h3>
+					<div class="d-flex align-items-center gap-1" style="min-width: 0;">
+						<h3 class="card-title">
+							<router-link :to="schema_link(entry)">{{ entry.schema.name }}</router-link>
+						</h3>
+						<copy-uid-button :uid="entry.schema.uid"/>
+					</div>
 					<span class="small text-nowrap" v-if="entry.schema.stars" :title="entry.schema.stars + ' stars'">
 						<i class="fa fa-star bx-star"></i> {{ entry.schema.stars }}
 					</span>

@@ -14,6 +14,7 @@ import SchemaCollection from "./SchemaCollection.vue";
 import SchemaModDependencies from "./SchemaModDependencies.vue";
 import ModBadge from "../ModBadge.vue";
 import TagBadge from "../TagBadge.vue";
+import CopyUidButton from "../CopyUidButton.vue";
 
 import {
 	schema_update,
@@ -170,7 +171,7 @@ const markdown = (txt: string) => DOMPurify.sanitize(marked.parse(txt, { async: 
 		<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
 			<div class="flex-grow-1" style="min-width: 0;">
 				<template v-if="!edit_mode">
-					<h1 class="h2 mb-1 text-break">{{ schema.name }}</h1>
+					<h1 class="h2 mb-1 text-break">{{ schema.name }} <copy-uid-button :uid="schema.uid" class="align-middle"/></h1>
 					<div class="text-muted-bx">
 						by <router-link :to="'/user/' + username">{{ username }}</router-link>
 						<template v-if="schema.short_description"> · {{ schema.short_description }}</template>
