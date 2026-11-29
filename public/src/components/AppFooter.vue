@@ -10,8 +10,8 @@
 				<a href="https://github.com/blockexchange/blockexchange_server" target="_blank" rel="noopener">
 					<i class="fa-brands fa-github"></i> Source
 				</a>
-				<a href="https://discord.gg/ye9aCUJPdB" target="_blank" rel="noopener">
-					<i class="fa-brands fa-discord"></i> Discord
+				<a href="https://web.libera.chat/#bx" target="_blank" rel="noopener">
+					<i class="fa fa-comments"></i> IRC #bx
 				</a>
 			</div>
 		</div>
