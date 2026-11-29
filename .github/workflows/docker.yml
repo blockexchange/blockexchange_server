@@ -26,21 +26,6 @@ jobs:
         tag_names: true
         cache: true
 
-    - name: 📧 Discord success notification
-      env:
-        DISCORD_WEBHOOK: ${{ secrets.discord_webhook }}
-      uses: Ilshidur/action-discord@0.4.0
-      with:
-        args: '☑️ Build complete for commit `${{ github.sha }}`'
-
-    - name: 📧 Discord failure notification
-      if: failure()
-      env:
-        DISCORD_WEBHOOK: ${{ secrets.discord_webhook }}
-      uses: Ilshidur/action-discord@0.4.0
-      with:
-        args: '🚫 Build failed for commit `${{ github.sha }}`'
-
     - name: Repository Dispatch
       uses: peter-evans/repository-dispatch@v4
       with:
