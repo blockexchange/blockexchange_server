@@ -67,6 +67,7 @@ onMounted(update);
 				<option :value="30">30 days</option>
 				<option :value="90">90 days</option>
 				<option :value="365">1 year</option>
+				<option :value="3650">10 years</option>
 			</select>
 		</div>
 		<div class="col-sm-3">

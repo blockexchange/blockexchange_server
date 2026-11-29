@@ -10,8 +10,8 @@ import (
 	"github.com/gorilla/mux"
 )
 
-// longest allowed lifetime of an access token (the ui offers up to one year)
-const maxAccessTokenLifetime = 366 * 24 * time.Hour
+// longest allowed lifetime of an access token (the ui offers up to ten years, plus slack for leap days)
+const maxAccessTokenLifetime = (10*365 + 3) * 24 * time.Hour
 
 func (api *Api) GetAccessTokens(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
 	list, err := api.AccessTokenRepo.GetAccessTokensByUserUID(ctx.Claims.UserUID)
@@ -27,7 +27,7 @@ func (api *Api) CreateAccessToken(w http.ResponseWriter, r *http.Request, ctx *S
 
 	now := time.Now()
 	if at.Expires <= now.UnixMilli() || at.Expires > now.Add(maxAccessTokenLifetime).UnixMilli() {
-		SendError(w, 400, "expires must be a unix timestamp in milliseconds, in the future and at most one year ahead")
+		SendError(w, 400, "expires must be a unix timestamp in milliseconds, in the future and at most ten years ahead")
 		return
 	}
 
