@@ -42,7 +42,9 @@ type WasmProvision struct {
 	Position  WasmProvisionPosition `json:"position"`
 	// raw jwt of the user that loads the config pack
 	Token string `json:"token"`
-	// saved state of the user (position, inventory), restored after the provisioning, nil: fresh start
+	// the blockexchange mod saves the player state (position, inventory) periodically, see api/wasm_state.go
+	SavePlayerState bool `json:"save_player_state"`
+	// saved state of the user, restored after the provisioning, nil: fresh start
 	Player *types.WasmPlayerState `json:"player,omitempty"`
 }
 
@@ -74,7 +76,7 @@ func (c *Core) WasmConfigPack(schema_uid, token string, deps *WasmPackManifest, 
 	if err != nil {
 		return nil, err
 	}
-	provision, err := json.MarshalIndent(&WasmProvision{SchemaUID: schema_uid, Token: token, Player: player}, "", "\t")
+	provision, err := json.MarshalIndent(&WasmProvision{SchemaUID: schema_uid, Token: token, SavePlayerState: true, Player: player}, "", "\t")
 	if err != nil {
 		return nil, err
 	}

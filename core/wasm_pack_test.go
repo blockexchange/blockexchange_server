@@ -357,7 +357,8 @@ func TestWasmBuiltinAndConfigPack(t *testing.T) {
 	assert.Equal(t, "a681b2e3-f44a-47e5-b862-5c4714709040", provision.SchemaUID)
 	assert.Equal(t, core.WasmProvisionPosition{}, provision.Position)
 	assert.Equal(t, "my.jwt.token", provision.Token)
-	// fresh start: no player state
+	// fresh start: no player state, saved from now on
+	assert.True(t, provision.SavePlayerState)
 	assert.Nil(t, provision.Player)
 	assert.NotContains(t, entries["luanti/worlds/world/bx_provision.json"], `"player"`)
 
