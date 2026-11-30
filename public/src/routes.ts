@@ -50,6 +50,10 @@ const routes: RouteRecordRaw[] = [{
 	path: "/schema/:username/:name/online", component: () => import('./components/pages/SchemaEditOnline.vue'), props: true,
 	meta: { isolated: true }
 },{
+	// same client, the server decides the mode: edit (owner/admin) or read-only play (everyone else)
+	path: "/schema/:username/:name/play", component: () => import('./components/pages/SchemaEditOnline.vue'), props: true,
+	meta: { isolated: true }
+},{
 	path: "/schema/:username", component: UserSchemas, props: true
 },{
 	path: "/collections/:username", component: UserCollections, props: true

@@ -5,8 +5,10 @@ import { schema_delete_wasm_state, schema_search } from "../../api/schema";
 import { get_user_uid, has_permission } from "../../service/login";
 import { is_supported, start_luanti_client } from "../../util/luanti_wasm";
 
-// "Edit Online": the luanti wasm client with the game and mods of the schematic, filling the whole page.
-// Only reachable in the cross-origin isolated document under /wasm/ (see the router guard in main.ts)
+// "Edit Online" / "Play Online": the luanti wasm client with the game and mods of the schematic, filling the whole page.
+// Only reachable in the cross-origin isolated document under /wasm/ (see the router guard in main.ts).
+// The server decides the mode by the caller, mirrored here: edit for the owner or an admin (logged in, player state saved),
+// read-only play for everyone else (schematics with a game dependency only)
 
 const props = defineProps<{
 	username: string;
@@ -20,6 +22,8 @@ const running = ref(false);
 // set once the schematic is loaded
 const schema_uid = ref("");
 const resetting = ref(false);
+// owner or admin, false: read-only play (no saved player state)
+const editing = ref(false);
 
 // full page load, tears down the client and leaves the isolated document
 const detail_url = computed(() => `/#/schema/${encodeURIComponent(props.username)}/${encodeURIComponent(props.name)}`);
@@ -53,10 +57,11 @@ async function start() {
 	if (!schema) {
 		throw new Error(`the schematic ${props.name} by ${props.username} doesn't exist`);
 	}
-	if (schema.user_uid != get_user_uid() && !has_permission("ADMIN")) {
-		throw new Error("only the owner of the schematic can edit it online");
+	editing.value = schema.user_uid == get_user_uid() || has_permission("ADMIN");
+	if (!editing.value && !r[0].playable) {
+		throw new Error("the schematic can't be played online, it has no game dependency");
 	}
-	document.title = `${schema.name} - Edit Online`;
+	document.title = `${schema.name} - ${editing.value ? "Edit" : "Play"} Online`;
 	schema_uid.value = schema.uid;
 
 	const uid = encodeURIComponent(schema.uid);
@@ -109,7 +114,7 @@ onBeforeUnmount(() => {
 					<i class="fa fa-rotate-right"></i> Restart
 				</button>
 				<!-- a saved state could be the cause -->
-				<button type="button" class="btn btn-outline-light" @click="start_fresh" v-if="schema_uid" :disabled="resetting">
+				<button type="button" class="btn btn-outline-light" @click="start_fresh" v-if="schema_uid && editing" :disabled="resetting">
 					<i class="fa fa-eraser"></i> Start fresh
 				</button>
 				<button type="button" class="btn btn-light" @click="close">
@@ -126,7 +131,7 @@ onBeforeUnmount(() => {
 		</div>
 
 		<div class="bx-wasm-toolbar d-flex gap-1" v-else>
-			<button type="button" class="btn btn-sm btn-dark" @click="start_fresh" :disabled="resetting"
+			<button type="button" class="btn btn-sm btn-dark" @click="start_fresh" v-if="editing" :disabled="resetting"
 				title="Discard the saved position and inventory and restart">
 				<i class="fa fa-eraser"></i>
 				<span class="visually-hidden">Start fresh</span>

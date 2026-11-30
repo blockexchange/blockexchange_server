@@ -54,3 +54,13 @@ func (d *SchemaModDependency) NormalizeAndValidate() error {
 	}
 	return nil
 }
+
+// a schematic with a game dependency can be played online by everyone (luanti wasm client, read-only)
+func HasGameDependency(deps []*SchemaModDependency) bool {
+	for _, d := range deps {
+		if d.ModType == SchemaModDependencyTypeGame {
+			return true
+		}
+	}
+	return false
+}

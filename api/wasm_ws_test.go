@@ -45,10 +45,25 @@ func TestWasmWebsocket(t *testing.T) {
 		return ws, resp.StatusCode
 	}
 
+	// not playable (no game dependency)
 	_, status := dial(nil)
-	assert.Equal(t, 401, status)
+	assert.Equal(t, 403, status)
 	_, status = dial(other)
 	assert.Equal(t, 403, status)
+	// nothing to edit without dependencies
+	_, status = dial(owner)
+	assert.Equal(t, 404, status)
+
+	assert.NoError(t, a.SchemaModDependencyRepo.Create(&types.SchemaModDependency{
+		SchemaUID: schema.UID, ModType: types.SchemaModDependencyTypeGame, GitURL: "https://github.com/luanti-org/minetest_game",
+	}))
+	// "Play Online": everyone with a game dependency
+	for _, user := range []*types.User{nil, other} {
+		ws, status := dial(user)
+		if assert.Equal(t, 101, status) {
+			ws.Close()
+		}
+	}
 
 	ws, status := dial(other, types.JWTPermissionAdmin)
 	assert.Equal(t, 101, status)

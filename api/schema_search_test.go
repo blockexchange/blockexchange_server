@@ -53,7 +53,26 @@ func TestSearchSchema(t *testing.T) {
 	assert.Equal(t, 0, search_result[0].Schema.Stars)
 	assert.Equal(t, 1, len(search_result[0].Mods))
 	assert.Equal(t, "default", search_result[0].Mods[0])
+	assert.False(t, search_result[0].Playable)
 
+	// playable with a game dependency (mods alone aren't enough)
+	search := func() *types.SchemaSearchResponse {
+		w := httptest.NewRecorder()
+		api.SearchSchema(w, httptest.NewRequest("POST", "http://", bytes.NewBuffer(data)))
+		assert.Equal(t, 200, w.Result().StatusCode)
+		list := []*types.SchemaSearchResponse{}
+		assert.NoError(t, json.Unmarshal(w.Body.Bytes(), &list))
+		assert.Equal(t, 1, len(list))
+		return list[0]
+	}
+	assert.NoError(t, api.SchemaModDependencyRepo.Create(&types.SchemaModDependency{
+		SchemaUID: schema.UID, ModType: types.SchemaModDependencyTypeMod, GitURL: "https://github.com/mt-mods/promise",
+	}))
+	assert.False(t, search().Playable)
+	assert.NoError(t, api.SchemaModDependencyRepo.Create(&types.SchemaModDependency{
+		SchemaUID: schema.UID, ModType: types.SchemaModDependencyTypeGame, GitURL: "https://github.com/luanti-org/minetest_game",
+	}))
+	assert.True(t, search().Playable)
 }
 
 func TestSearchStarredSchema(t *testing.T) {

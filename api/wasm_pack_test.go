@@ -80,36 +80,47 @@ func TestWasmPackRoutes(t *testing.T) {
 	// one token per user: the config pack (and its etag) contains the token, a new jwt per request
 	// would change the etag whenever the expiry (second resolution) differs
 	tokens := map[string]string{}
+	// user nil: anonymous
 	call := func(handler api.SecureHandler, user *types.User, if_none_match string) *httptest.ResponseRecorder {
 		r := mux.SetURLVars(httptest.NewRequest("GET", "http://", nil), map[string]string{"schema_uid": schema.UID})
 		if if_none_match != "" {
 			r.Header.Set("If-None-Match", if_none_match)
 		}
 		w := httptest.NewRecorder()
-		if tokens[user.UID] == "" {
-			loginWith(t, r, user)
-			tokens[user.UID] = r.Header.Get("Authorization")
+		if user != nil {
+			if tokens[user.UID] == "" {
+				loginWith(t, r, user)
+				tokens[user.UID] = r.Header.Get("Authorization")
+			}
+			r.Header.Set("Authorization", tokens[user.UID])
 		}
-		r.Header.Set("Authorization", tokens[user.UID])
-		a.Secure(handler)(w, r)
+		a.OptionalSecure(handler)(w, r)
 		return w
 	}
+	handlers := []api.SecureHandler{a.GetWasmPack, a.GetWasmBuiltinPack, a.GetWasmConfigPack}
 
-	// no dependencies yet
-	assert.Equal(t, 404, call(a.GetWasmPack, owner, "").Code)
-	assert.Equal(t, 404, call(a.GetWasmConfigPack, owner, "").Code)
-	assert.Equal(t, 404, call(a.GetWasmBuiltinPack, owner, "").Code)
+	// no dependencies yet: nothing to edit, not playable
+	for _, handler := range handlers {
+		assert.Equal(t, 404, call(handler, owner, "").Code)
+		assert.Equal(t, 403, call(handler, other, "").Code)
+		assert.Equal(t, 403, call(handler, nil, "").Code)
+	}
 	// the dependency url is validated by the api, local repositories are only possible directly in the database
+	mod_dep := &types.SchemaModDependency{
+		SchemaUID: schema.UID, ModType: types.SchemaModDependencyTypeMod, GitURL: "file://" + filepath.Join(base, "promise"),
+	}
+	assert.NoError(t, a.SchemaModDependencyRepo.Create(mod_dep))
+	// mods only: still not playable
+	for _, handler := range handlers {
+		assert.Equal(t, 403, call(handler, other, "").Code)
+		assert.Equal(t, 403, call(handler, nil, "").Code)
+	}
+	assert.NoError(t, a.SchemaModDependencyRepo.Delete(mod_dep.UID))
 	assert.NoError(t, a.SchemaModDependencyRepo.Create(&types.SchemaModDependency{
 		SchemaUID: schema.UID, ModType: types.SchemaModDependencyTypeGame, GitURL: "file://" + filepath.Join(base, "minetest_game"),
 	}))
 
-	// owner only
-	assert.Equal(t, 403, call(a.GetWasmPack, other, "").Code)
-	assert.Equal(t, 403, call(a.GetWasmConfigPack, other, "").Code)
-	assert.Equal(t, 403, call(a.GetWasmBuiltinPack, other, "").Code)
-
-	for _, handler := range []api.SecureHandler{a.GetWasmPack, a.GetWasmBuiltinPack, a.GetWasmConfigPack} {
+	for _, handler := range handlers {
 		w := call(handler, owner, "")
 		assert.Equal(t, 200, w.Code)
 		assert.Equal(t, "application/zstd", w.Header().Get("Content-Type"))
@@ -124,15 +135,53 @@ func TestWasmPackRoutes(t *testing.T) {
 		assert.Equal(t, 0, w.Body.Len())
 	}
 
-	// the saved state of the user is restored through bx_provision.json in the config pack
-	provision := func() *core.WasmProvision {
-		w := call(a.GetWasmConfigPack, owner, "")
+	// "Play Online": everyone gets the packs of a schematic with a game dependency
+	for _, user := range []*types.User{other, nil} {
+		for _, handler := range handlers {
+			w := call(handler, user, "")
+			assert.Equal(t, 200, w.Code)
+			assert.Greater(t, w.Body.Len(), 0)
+		}
+	}
+
+	provision_of := func(user *types.User) *core.WasmProvision {
+		w := call(a.GetWasmConfigPack, user, "")
 		assert.Equal(t, 200, w.Code)
 		p := &core.WasmProvision{}
 		assert.NoError(t, json.Unmarshal(readPackFile(t, w.Body.Bytes(), core.WasmPackWorldDir+"/bx_provision.json"), p))
 		return p
 	}
-	assert.Nil(t, provision().Player)
+	// the saved state of the user is restored through bx_provision.json in the config pack
+	provision := func() *core.WasmProvision { return provision_of(owner) }
+	p := provision()
+	assert.Nil(t, p.Player)
+	assert.Equal(t, tokens[owner.UID], p.Token)
+	assert.True(t, p.SavePlayerState)
+
+	// play mode: read-only, no token, nothing saved or restored (even with a saved state of the user)
+	assert.NoError(t, a.SchemaWasmStateRepo.Set(&types.SchemaWasmState{SchemaUID: schema.UID, UserUID: other.UID,
+		State: &types.WasmPlayerState{Inventory: map[string][]string{"main": {"default:stone 99"}}}}))
+	for _, user := range []*types.User{other, nil} {
+		p := provision_of(user)
+		assert.Equal(t, schema.UID, p.SchemaUID)
+		assert.Empty(t, p.Token)
+		assert.False(t, p.SavePlayerState)
+		assert.Nil(t, p.Player)
+	}
+	// the mod treats any token string as login, it has to be left out
+	w := call(a.GetWasmConfigPack, nil, "")
+	assert.NotContains(t, string(readPackFile(t, w.Body.Bytes(), core.WasmPackWorldDir+"/bx_provision.json")), `"token"`)
+	// same config pack for all anonymous players
+	etag := w.Header().Get("ETag")
+	assert.Equal(t, 304, call(a.GetWasmConfigPack, nil, etag).Code)
+
+	// a stale/invalid token is treated as anonymous
+	r := mux.SetURLVars(httptest.NewRequest("GET", "http://", nil), map[string]string{"schema_uid": schema.UID})
+	r.Header.Set("Authorization", "invalid")
+	rec := httptest.NewRecorder()
+	a.OptionalSecure(a.GetWasmConfigPack)(rec, r)
+	assert.Equal(t, 200, rec.Code)
+	assert.Equal(t, etag, rec.Header().Get("ETag"))
 
 	player := &types.WasmPlayerState{
 		Position:  &types.Vector3{X: 10, Y: 2, Z: 3},

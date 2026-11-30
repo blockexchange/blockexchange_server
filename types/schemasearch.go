@@ -17,6 +17,8 @@ type SchemaSearchResponse struct {
 	Username       string   `json:"username"`
 	Tags           []string `json:"tags"`
 	Mods           []string `json:"mods"`
+	// has a game dependency: everyone can play it online (luanti wasm client)
+	Playable bool `json:"playable"`
 }
 
 type SchemaSearchRequest struct {

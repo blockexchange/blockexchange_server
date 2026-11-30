@@ -48,8 +48,9 @@ type WasmProvisionPosition struct {
 type WasmProvision struct {
 	SchemaUID string                `json:"schema_uid"`
 	Position  WasmProvisionPosition `json:"position"`
-	// raw jwt of the user that loads the config pack
-	Token string `json:"token"`
+	// raw jwt of the user that loads the config pack, empty: read-only placement ("Play Online").
+	// Left out if empty, the mod treats any string (even "") as token
+	Token string `json:"token,omitempty"`
 	// the blockexchange mod saves the player state (position, inventory, player meta) periodically, see api/wasm_state.go
 	SavePlayerState bool `json:"save_player_state"`
 	// saved state of the user, restored after the provisioning, nil: fresh start
@@ -57,7 +58,8 @@ type WasmProvision struct {
 }
 
 // world.mt, map_meta.txt, bx_provision.json, minetest.conf and the loading screen textures for the given schematic, user token, dependency pack
-// and player state (optional), small and generated per request
+// and player state (optional), small and generated per request.
+// Without token (empty) the schematic is placed read-only and the player state isn't saved
 func (c *Core) WasmConfigPack(schema_uid, token string, deps *WasmPackManifest, player *types.WasmPlayerState) ([]byte, error) {
 	buf := bytes.NewBuffer(nil)
 	zw, err := zstd.NewWriter(buf)
@@ -98,7 +100,7 @@ func (c *Core) WasmConfigPack(schema_uid, token string, deps *WasmPackManifest, 
 			return nil, err
 		}
 	}
-	provision, err := json.MarshalIndent(&WasmProvision{SchemaUID: schema_uid, Token: token, SavePlayerState: true, Player: player}, "", "\t")
+	provision, err := json.MarshalIndent(&WasmProvision{SchemaUID: schema_uid, Token: token, SavePlayerState: token != "", Player: player}, "", "\t")
 	if err != nil {
 		return nil, err
 	}

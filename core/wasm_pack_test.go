@@ -376,6 +376,15 @@ func TestWasmBuiltinAndConfigPack(t *testing.T) {
 	assert.NoError(t, json.Unmarshal([]byte(readPackData(t, data)["luanti/worlds/world/bx_provision.json"]), provision))
 	assert.Equal(t, player, provision.Player)
 
+	// read-only ("Play Online"): no token, nothing saved
+	data, err = c.WasmConfigPack("a681b2e3-f44a-47e5-b862-5c4714709040", "", deps.Manifest, nil)
+	assert.NoError(t, err)
+	raw := readPackData(t, data)["luanti/worlds/world/bx_provision.json"]
+	provision = &core.WasmProvision{}
+	assert.NoError(t, json.Unmarshal([]byte(raw), provision))
+	assert.False(t, provision.SavePlayerState)
+	assert.NotContains(t, raw, `"token"`)
+
 	conf := entries["luanti/minetest.conf"]
 	assert.Contains(t, conf, embedded("minetest.conf"))
 	assert.Contains(t, conf, "blockexchange.url = https://bx.example.com\n")

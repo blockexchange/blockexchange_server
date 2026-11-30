@@ -62,3 +62,21 @@ func (a *Api) Secure(h SecureHandler) Handler {
 		h(w, r, &ctx)
 	}
 }
+
+// like Secure, but anonymous requests pass with a nil context.
+// A missing, invalid or expired token is treated as anonymous (a stale cookie must not block public access)
+func (a *Api) OptionalSecure(h SecureHandler) Handler {
+	return func(w http.ResponseWriter, r *http.Request) {
+		token, err := a.core.GetToken(r)
+		if err != nil || token == "" {
+			h(w, r, nil)
+			return
+		}
+		claims, err := a.core.ParseJWT(token)
+		if err != nil {
+			h(w, r, nil)
+			return
+		}
+		h(w, r, &SecureContext{Claims: claims, Token: token})
+	}
+}

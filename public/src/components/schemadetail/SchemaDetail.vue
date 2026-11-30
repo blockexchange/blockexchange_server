@@ -199,6 +199,11 @@ async function delete_schema() {
 						<i class="fa fa-cube"></i> 3D View
 					</router-link>
 					<schema-star :schema_uid="schema.uid" v-model:stars="schema.stars"/>
+					<!-- everyone else (also anonymous): read-only, with a game dependency (computed by the server) -->
+					<router-link v-if="!allow_edit && is_wasm_enabled() && search_result.playable" :to="'/schema/' + username + '/' + schema.name + '/play'" class="btn btn-outline-success"
+						title="Explore the schematic with its game and mods in the browser">
+						<i class="fa fa-play"></i> Play Online
+					</router-link>
 					<template v-if="allow_edit">
 						<router-link v-if="is_wasm_enabled() && has_game_dependency" :to="'/schema/' + username + '/' + schema.name + '/online'" class="btn btn-outline-success"
 							title="Open the schematic with its game and mods in the browser">

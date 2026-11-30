@@ -181,6 +181,8 @@ export interface SchemaSearchResponse {
 	username: string;
 	tags: string[];
 	mods: string[];
+	// has a game dependency: everyone can play it online (read-only)
+	playable: boolean;
 }
 
 export interface SchemaModCount {

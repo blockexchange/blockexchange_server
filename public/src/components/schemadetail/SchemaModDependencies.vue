@@ -9,6 +9,7 @@ import {
 } from "../../api/schema_mod_dependency";
 import type { SchemaModDependency, SchemaModDependencyRequest } from "../../api/types";
 import { get_cdb_vcs_packages, type CdbVcsPackage } from "../../api/cdb";
+import { is_wasm_enabled } from "../../service/info";
 
 // editor for the mod/game dependencies of a schematic, changes are saved right away
 const props = defineProps<{
@@ -24,6 +25,9 @@ const list = ref<SchemaModDependency[]>([]);
 const loading = ref(true);
 const busy = ref(false);
 const error = ref("");
+
+// a game dependency enables "Edit Online" (owner) and "Play Online" (everyone else, read-only)
+const has_game = computed(() => list.value.some(d => d.mod_type == "game"));
 
 // uid of the entry being edited, null while adding a new one
 const editing_uid = ref<string | null>(null);
@@ -144,6 +148,19 @@ watch(() => props.schema_uid, () => {
 		<p class="small text-muted-bx">
 			Git repositories of the mods or game this schematic depends on.
 			Changes here are saved immediately.
+			<template v-if="is_wasm_enabled()">
+				Add at least a game to make the schematic available in the browser: you can edit it online
+				and everyone else, including visitors who aren't logged in, can play it (read-only).
+			</template>
+		</p>
+
+		<p class="small" v-if="is_wasm_enabled() && !loading">
+			<span class="text-success" v-if="has_game">
+				<i class="fa fa-circle-check"></i> Editable and playable online
+			</span>
+			<span class="text-muted-bx" v-else>
+				<i class="fa fa-circle-info"></i> Not available online yet: no game configured
+			</span>
 		</p>
 
 		<div class="alert alert-danger py-2 small" v-if="error">{{ error }}</div>

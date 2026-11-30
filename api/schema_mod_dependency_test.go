@@ -128,19 +128,19 @@ func TestWasmPackAccess(t *testing.T) {
 		r := mux.SetURLVars(httptest.NewRequest("GET", "http://", nil), map[string]string{"schema_uid": schema.UID})
 		w := httptest.NewRecorder()
 		loginWith(t, r, user, perms...)
-		api.Secure(api.GetWasmPack)(w, r)
+		api.OptionalSecure(api.GetWasmPack)(w, r)
 		return w.Result().StatusCode
 	}
 
-	// not the owner
+	// not the owner, not playable (no game dependency)
 	assert.Equal(t, 403, get(other))
 	// owner and admin pass the check, but there are no dependencies yet
 	assert.Equal(t, 404, get(owner))
 	assert.Equal(t, 404, get(other, types.JWTPermissionAdmin))
 
-	// not logged in
+	// not logged in, not playable
 	r := mux.SetURLVars(httptest.NewRequest("GET", "http://", nil), map[string]string{"schema_uid": schema.UID})
 	w := httptest.NewRecorder()
-	api.Secure(api.GetWasmPack)(w, r)
-	assert.Equal(t, 401, w.Result().StatusCode)
+	api.OptionalSecure(api.GetWasmPack)(w, r)
+	assert.Equal(t, 403, w.Result().StatusCode)
 }

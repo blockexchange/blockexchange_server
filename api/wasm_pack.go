@@ -52,30 +52,43 @@ func setWasmPackHeaders(w http.ResponseWriter, etag, filename string) {
 	h.Set("Content-Type", "application/zstd")
 	h.Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))
 	h.Set("ETag", etag)
-	// per user (authenticated), always revalidate
+	// the config pack differs per user (token, player state), always revalidate
 	h.Set("Cache-Control", "private, no-cache")
 }
 
-// loads the dependencies of an owned schematic, nil if a response was sent
-func (api *Api) loadWasmPackDependencies(w http.ResponseWriter, ctx *SecureContext, schema_uid string) (*types.Schema, []*types.SchemaModDependency) {
-	schema := api.loadOwnedSchema(w, ctx, schema_uid, true)
-	if schema == nil {
-		return nil, nil
-	}
-	deps, err := api.SchemaModDependencyRepo.GetBySchemaUID(schema_uid)
+// the schematic for the luanti wasm client and its dependencies, nil if a response was sent.
+// Two modes, decided by the caller (ctx is nil for anonymous requests):
+//   - edit (owner or admin, "Edit Online"): any dependencies, logged in with the token, player state saved
+//   - play (everyone else, "Play Online"): only with a game dependency, read-only without token and player state
+func (api *Api) loadWasmSchema(w http.ResponseWriter, ctx *SecureContext, schema_uid string) (schema *types.Schema, deps []*types.SchemaModDependency, edit bool) {
+	schema, err := api.SchemaRepo.GetSchemaByUID(schema_uid)
 	if SendIfError(w, err) {
-		return nil, nil
+		return nil, nil, false
 	}
-	if len(deps) == 0 {
+	if schema == nil {
+		SendError(w, http.StatusNotFound, "schema not found")
+		return nil, nil, false
+	}
+	edit = ctx != nil && (schema.UserUID == ctx.Claims.UserUID || ctx.HasPermission(types.JWTPermissionAdmin))
+
+	deps, err = api.SchemaModDependencyRepo.GetBySchemaUID(schema_uid)
+	if SendIfError(w, err) {
+		return nil, nil, false
+	}
+	if edit && len(deps) == 0 {
 		SendError(w, http.StatusNotFound, "the schematic has no mod dependencies")
-		return nil, nil
+		return nil, nil, false
 	}
-	return schema, deps
+	if !edit && !types.HasGameDependency(deps) {
+		SendError(w, http.StatusForbidden, "the schematic can't be played online (no game dependency)")
+		return nil, nil, false
+	}
+	return schema, deps, edit
 }
 
-// the game and mods of the schematic (owner or admin), cached and shared between schematics with the same dependencies
+// the game and mods of the schematic, cached and shared between schematics with the same dependencies
 func (api *Api) GetWasmPack(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
-	schema, deps := api.loadWasmPackDependencies(w, ctx, mux.Vars(r)["schema_uid"])
+	schema, deps, _ := api.loadWasmSchema(w, ctx, mux.Vars(r)["schema_uid"])
 	if schema == nil {
 		return
 	}
@@ -90,9 +103,9 @@ func (api *Api) GetWasmPack(w http.ResponseWriter, r *http.Request, ctx *SecureC
 	serveWasmPack(w, r, pack, schema.Name+".pack")
 }
 
-// the blockexchange mod and its dependencies (owner or admin), without the mods the schematic brings itself
+// the blockexchange mod and its dependencies, without the mods the schematic brings itself
 func (api *Api) GetWasmBuiltinPack(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
-	schema, deps := api.loadWasmPackDependencies(w, ctx, mux.Vars(r)["schema_uid"])
+	schema, deps, _ := api.loadWasmSchema(w, ctx, mux.Vars(r)["schema_uid"])
 	if schema == nil {
 		return
 	}
@@ -113,9 +126,10 @@ func (api *Api) GetWasmBuiltinPack(w http.ResponseWriter, r *http.Request, ctx *
 	serveWasmPack(w, r, pack, schema.Name+".builtin.pack")
 }
 
-// world.mt, map_meta.txt, bx_provision.json (with the saved player state) and minetest.conf of the schematic (owner or admin), matching the dependency pack
+// world.mt, map_meta.txt, bx_provision.json and minetest.conf of the schematic, matching the dependency pack.
+// Edit mode: with the token and the saved player state of the caller, play mode: neither (read-only placement)
 func (api *Api) GetWasmConfigPack(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
-	schema, deps := api.loadWasmPackDependencies(w, ctx, mux.Vars(r)["schema_uid"])
+	schema, deps, edit := api.loadWasmSchema(w, ctx, mux.Vars(r)["schema_uid"])
 	if schema == nil {
 		return
 	}
@@ -129,11 +143,16 @@ func (api *Api) GetWasmConfigPack(w http.ResponseWriter, r *http.Request, ctx *S
 		return
 	}
 
-	player, err := api.restorableWasmState(schema, ctx.Claims.UserUID)
-	if SendIfError(w, err) {
-		return
+	token := ""
+	var player *types.WasmPlayerState
+	if edit {
+		token = ctx.Token
+		player, err = api.restorableWasmState(schema, ctx.Claims.UserUID)
+		if SendIfError(w, err) {
+			return
+		}
 	}
-	data, err := api.core.WasmConfigPack(schema.UID, ctx.Token, deps_pack.Manifest, player)
+	data, err := api.core.WasmConfigPack(schema.UID, token, deps_pack.Manifest, player)
 	if SendIfError(w, err) {
 		return
 	}
