@@ -54,7 +54,7 @@
       }
     ],
     "cursorSync": "Crosshair",
-    "description": "Blockexchange server: http, jobs, content and the Edit Online (wasm) client. Works with several instances behind one job.",
+    "description": "Blockexchange server: http, jobs, content and the online (wasm) client (Edit Online and Play Online). Works with several instances behind one job.",
     "editable": true,
     "elements": {
       "panel-11": {
@@ -393,7 +393,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "histogram_quantile(0.5, sum by (le) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\", route!=\"/api/schema/mtimes\"}[$__rate_interval])))",
                         "legendFormat": "p50"
                       },
                       "version": "v0"
@@ -412,7 +412,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "histogram_quantile(0.95, sum by (le) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\", route!=\"/api/schema/mtimes\"}[$__rate_interval])))",
                         "legendFormat": "p95"
                       },
                       "version": "v0"
@@ -431,7 +431,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "histogram_quantile(0.99, sum by (le) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\", route!=\"/api/schema/mtimes\"}[$__rate_interval])))",
                         "legendFormat": "p99"
                       },
                       "version": "v0"
@@ -444,7 +444,7 @@
               "transformations": []
             }
           },
-          "description": "Websocket connections are not included",
+          "description": "Websocket connections are not included. Without the sync long polls (POST /api/schema/mtimes), they wait for changes on purpose",
           "id": 13,
           "links": [],
           "title": "Latency (all routes)",
@@ -552,7 +552,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "histogram_quantile(0.95, sum by (le, instance) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+                        "expr": "histogram_quantile(0.95, sum by (le, instance) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\", route!=\"/api/schema/mtimes\"}[$__rate_interval])))",
                         "legendFormat": "{{instance}}"
                       },
                       "version": "v0"
@@ -565,7 +565,7 @@
               "transformations": []
             }
           },
-          "description": "",
+          "description": "Without the sync long polls (POST /api/schema/mtimes), they wait for changes on purpose",
           "id": 14,
           "links": [],
           "title": "p95 latency by instance",
@@ -717,7 +717,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__range])))",
+                        "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\", route!=\"/api/schema/mtimes\"}[$__range])))",
                         "format": "table",
                         "instant": true,
                         "legendFormat": "",
@@ -757,7 +757,7 @@
               ]
             }
           },
-          "description": "Over the selected time range",
+          "description": "Over the selected time range. The p95 of the sync long polls (POST /api/schema/mtimes) is left out, they wait for changes on purpose",
           "id": 15,
           "links": [],
           "title": "Routes",
@@ -984,7 +984,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "topk(10, histogram_quantile(0.95, sum by (le, method, route) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))))",
+                        "expr": "topk(10, histogram_quantile(0.95, sum by (le, method, route) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\", route!=\"/api/schema/mtimes\"}[$__rate_interval]))))",
                         "legendFormat": "{{method}} {{route}}"
                       },
                       "version": "v0"
@@ -997,7 +997,7 @@
               "transformations": []
             }
           },
-          "description": "",
+          "description": "Without the sync long polls (POST /api/schema/mtimes), they wait for changes on purpose",
           "id": 17,
           "links": [],
           "title": "Slowest routes (p95, top 10)",
@@ -1790,7 +1790,7 @@
               ]
             }
           },
-          "description": "Jobs run on one instance at a time (cluster lock): last success is the max over the instances, runs are summed. Expected intervals: update-stats 30m, schema-cleanup 5m, update-screenshots 5m, luanti-media-sync 1h. Only instances with EXECUTE_JOBS=true run the cleanup, screenshot and media jobs.",
+          "description": "Jobs run on one instance at a time (cluster lock): last success is the max over the instances, runs are summed. Expected intervals: update-stats 30m, schema-cleanup 5m, update-screenshots 5m, luanti-media-sync 1h, git-media-sync 1h. Only instances with EXECUTE_JOBS=true run the cleanup, screenshot and media jobs.",
           "id": 24,
           "links": [],
           "title": "Job status",
@@ -3092,11 +3092,30 @@
                       "kind": "DataQuery",
                       "spec": {
                         "expr": "sum by (instance) (increase(bx_wasm_pack_evictions_total{job=~\"$job\", instance=~\"$instance\"}[$__interval]))",
-                        "legendFormat": "{{instance}}"
+                        "legendFormat": "{{instance}} packs"
                       },
                       "version": "v0"
                     },
                     "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum by (instance) (increase(bx_wasm_git_cache_evictions_total{job=~\"$job\", instance=~\"$instance\"}[$__interval]))",
+                        "legendFormat": "{{instance}} git repositories"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
                   }
                 }
               ],
@@ -3104,7 +3123,7 @@
               "transformations": []
             }
           },
-          "description": "",
+          "description": "Packs removed from the pack cache and repositories removed from the git cache (least recently used first)",
           "id": 34,
           "links": [],
           "title": "Evictions",
@@ -3226,7 +3245,7 @@
               "transformations": []
             }
           },
-          "description": "Websocket connections are sticky to the instance that accepted them",
+          "description": "Edit Online and Play Online. Websocket connections are sticky to the instance that accepted them",
           "id": 36,
           "links": [],
           "title": "Open connections",
@@ -4688,7 +4707,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "histogram_quantile(0.95, sum by (le) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(bx_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\", route!=\"/api/schema/mtimes\"}[$__rate_interval])))",
                         "instant": true,
                         "legendFormat": "",
                         "range": false
@@ -4703,7 +4722,7 @@
               "transformations": []
             }
           },
-          "description": "",
+          "description": "Without the sync long polls (POST /api/schema/mtimes), they wait for changes on purpose",
           "id": 5,
           "links": [],
           "title": "p95 latency",
@@ -4789,10 +4808,10 @@
               "transformations": []
             }
           },
-          "description": "Open wasm proxy websocket connections, summed over all instances (a client opens several)",
+          "description": "Open wasm proxy websocket connections (Edit Online and Play Online), summed over all instances (a client opens several)",
           "id": 6,
           "links": [],
-          "title": "Edit Online sessions",
+          "title": "Online sessions",
           "vizConfig": {
             "group": "stat",
             "kind": "VizConfig",
@@ -5062,6 +5081,385 @@
                 "showPercentChange": false,
                 "textMode": "auto",
                 "wideLayout": true
+              }
+            },
+            "version": "13.0.1"
+          }
+        }
+      },
+      "panel-48": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum by (result) (rate(bx_wasm_git_fetch_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
+                        "legendFormat": "{{result}}"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "Commits needed for pack builds. cached: already in the local repository, remote: fetched, error: fetch failed",
+          "id": 48,
+          "links": [],
+          "title": "Git fetches",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 25,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 1,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "normal"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  },
+                  "unit": "ops"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "error"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "red",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [
+                    "mean",
+                    "max",
+                    "lastNotNull"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            "version": "13.0.1"
+          }
+        }
+      },
+      "panel-49": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "bx_wasm_git_cache_bytes{job=~\"$job\", instance=~\"$instance\"}",
+                        "legendFormat": "{{instance}}"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "Per instance, limit 50 GB. Updated after each pack build, 0 after a restart until the first build",
+          "id": 49,
+          "links": [],
+          "title": "Git cache size",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 10,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 1,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  },
+                  "unit": "bytes"
+                },
+                "overrides": []
+              },
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [
+                    "mean",
+                    "max",
+                    "lastNotNull"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            "version": "13.0.1"
+          }
+        }
+      },
+      "panel-50": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum by (instance) (bx_schema_mtime_waiters{job=~\"$job\", instance=~\"$instance\"})",
+                        "legendFormat": "{{instance}}"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "Waiting POST /api/schema/mtimes long polls (automatic pulls of synced regions in the mod), per instance",
+          "id": 50,
+          "links": [],
+          "title": "Sync long polls",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 25,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 1,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "normal"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  },
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [
+                    "mean",
+                    "max",
+                    "lastNotNull"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "desc"
+                }
               }
             },
             "version": "13.0.1"
@@ -5351,8 +5749,21 @@
                           "name": "panel-22"
                         },
                         "height": 8,
-                        "width": 24,
+                        "width": 12,
                         "x": 0,
+                        "y": 8
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-50"
+                        },
+                        "height": 8,
+                        "width": 12,
+                        "x": 12,
                         "y": 8
                       }
                     }
@@ -5513,11 +5924,37 @@
                         "x": 16,
                         "y": 8
                       }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-48"
+                        },
+                        "height": 8,
+                        "width": 12,
+                        "x": 0,
+                        "y": 16
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-49"
+                        },
+                        "height": 8,
+                        "width": 12,
+                        "x": 12,
+                        "y": 16
+                      }
                     }
                   ]
                 }
               },
-              "title": "Edit Online: packs"
+              "title": "Online client: packs"
             }
           },
           {
@@ -5596,7 +6033,7 @@
                   ]
                 }
               },
-              "title": "Edit Online: proxy"
+              "title": "Online client: proxy"
             }
           },
           {
