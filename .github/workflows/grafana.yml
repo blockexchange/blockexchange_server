@@ -1,0 +1,44 @@
+name: grafana
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - monitoring/grafana/**
+      - .github/workflows/grafana.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  GCX_VERSION: 1.9.1
+  GCX_SHA256: c40c250d10df7e7955dc276d1c47f329560a68c3774aa8e2fb4ed10308b57651
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install gcx
+      run: |
+        curl -fsSL -o gcx.tar.gz "https://github.com/grafana/gcx/releases/download/v${GCX_VERSION}/gcx_${GCX_VERSION}_linux_amd64.tar.gz"
+        echo "${GCX_SHA256}  gcx.tar.gz" | sha256sum -c -
+        tar xzf gcx.tar.gz gcx
+        sudo install gcx /usr/local/bin/gcx
+        rm gcx gcx.tar.gz
+
+    - name: Push dashboards
+      env:
+        GRAFANA_SERVER: ${{ secrets.GRAFANA_URL }}
+        GRAFANA_TOKEN: ${{ secrets.GRAFANA_TOKEN }}
+        GRAFANA_ORG_ID: ${{ vars.GRAFANA_ORG_ID || '1' }}
+      run: |
+        gcx config check
+        gcx resources validate -p ./monitoring/grafana
+        gcx resources push -p ./monitoring/grafana --on-error abort
