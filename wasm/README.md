@@ -20,3 +20,17 @@ cp $R/packs/base.pack $R/packs/certs.pack wasm/runtime/packs/
 ```
 
 Check the glue code against the `custom` example and `launcher.js` of the playground for api changes (since 5.17.0 `emloop_init_fs` has to be called before the first pack is installed).
+
+## Loading screen textures
+
+`core/wasm_config/textures/progress_bar{,_bg}.png` are delivered with the config pack (`luanti/textures/bx`, set as `texture_path`) and override the progress bar of the client: the BX logo (`public/static/pics/bx_big.png`) in the top third, the stock bar below.
+The loading screen has no background texture, the progress bar is the only customizable part. Its size is clamped to 200-600 x 24-72 px, and `progress_bar.png` is drawn with the size of `progress_bar_bg.png`, so both have to have the same size (256x72).
+
+Regenerate them (e.g. after a runtime update) from the stock textures of the base pack:
+
+```sh
+T=$(mktemp -d)
+zstd -dc wasm/runtime/packs/base.pack | tar x -C $T ./luanti/textures/base/pack/progress_bar.png ./luanti/textures/base/pack/progress_bar_bg.png
+python3 core/wasm_config/textures/generate.py public/static/pics/bx_big.png \
+	$T/luanti/textures/base/pack/progress_bar_bg.png $T/luanti/textures/base/pack/progress_bar.png core/wasm_config/textures
+```

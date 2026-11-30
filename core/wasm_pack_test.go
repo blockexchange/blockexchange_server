@@ -379,6 +379,12 @@ func TestWasmBuiltinAndConfigPack(t *testing.T) {
 	conf := entries["luanti/minetest.conf"]
 	assert.Contains(t, conf, embedded("minetest.conf"))
 	assert.Contains(t, conf, "blockexchange.url = https://bx.example.com\n")
+	assert.Contains(t, conf, "texture_path = /luanti/textures/bx\n")
+
+	// loading screen textures
+	for _, name := range []string{"progress_bar.png", "progress_bar_bg.png"} {
+		assert.Equal(t, embedded("textures/"+name), entries["luanti/textures/bx/"+name], name)
+	}
 }
 
 // archive entries: name -> file mode

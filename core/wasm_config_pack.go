@@ -4,7 +4,7 @@ import (
 	"archive/tar"
 	"blockexchange/types"
 	"bytes"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -29,6 +29,14 @@ var wasmPackWorldMT string
 //go:embed wasm_config/map_meta.txt
 var wasmPackMapMeta string
 
+// loading screen textures (BX logo above the progress bar), in their own folder set as texture_path:
+// looked up before the base textures of the client (luanti/textures/base/pack)
+//
+//go:embed wasm_config/textures/*.png
+var wasmPackTextures embed.FS
+
+const WasmPackTextureDir = "luanti/textures/bx"
+
 // position of the provisioned schematic in the world
 type WasmProvisionPosition struct {
 	X int `json:"x"`
@@ -48,7 +56,7 @@ type WasmProvision struct {
 	Player *types.WasmPlayerState `json:"player,omitempty"`
 }
 
-// world.mt, map_meta.txt, bx_provision.json and minetest.conf for the given schematic, user token, dependency pack
+// world.mt, map_meta.txt, bx_provision.json, minetest.conf and the loading screen textures for the given schematic, user token, dependency pack
 // and player state (optional), small and generated per request
 func (c *Core) WasmConfigPack(schema_uid, token string, deps *WasmPackManifest, player *types.WasmPlayerState) ([]byte, error) {
 	buf := bytes.NewBuffer(nil)
@@ -57,7 +65,7 @@ func (c *Core) WasmConfigPack(schema_uid, token string, deps *WasmPackManifest, 
 		return nil, err
 	}
 	tw := tar.NewWriter(zw)
-	for _, d := range []string{"luanti", "luanti/worlds", WasmPackWorldDir} {
+	for _, d := range []string{"luanti", "luanti/worlds", WasmPackWorldDir, "luanti/textures", WasmPackTextureDir} {
 		err = tw.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: d + "/", Mode: 0755})
 		if err != nil {
 			return nil, err
@@ -75,6 +83,20 @@ func (c *Core) WasmConfigPack(schema_uid, token string, deps *WasmPackManifest, 
 	err = writeTarFile(tw, WasmPackWorldDir+"/map_meta.txt", []byte(wasmPackMapMeta))
 	if err != nil {
 		return nil, err
+	}
+	textures, err := wasmPackTextures.ReadDir("wasm_config/textures")
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range textures {
+		data, err := wasmPackTextures.ReadFile("wasm_config/textures/" + e.Name())
+		if err != nil {
+			return nil, err
+		}
+		err = writeTarFile(tw, WasmPackTextureDir+"/"+e.Name(), data)
+		if err != nil {
+			return nil, err
+		}
 	}
 	provision, err := json.MarshalIndent(&WasmProvision{SchemaUID: schema_uid, Token: token, SavePlayerState: true, Player: player}, "", "\t")
 	if err != nil {
@@ -100,6 +122,7 @@ func (c *Core) WasmConfigPack(schema_uid, token string, deps *WasmPackManifest, 
 func (c *Core) wasmMinetestConf() string {
 	sb := strings.Builder{}
 	sb.WriteString(wasmPackMinetestConf)
+	fmt.Fprintf(&sb, "texture_path = /%s\n", WasmPackTextureDir)
 	if c.cfg.BaseURL != "" {
 		fmt.Fprintf(&sb, "blockexchange.url = %s\n", c.cfg.BaseURL)
 	}
