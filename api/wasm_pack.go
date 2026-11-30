@@ -127,7 +127,8 @@ func (api *Api) GetWasmBuiltinPack(w http.ResponseWriter, r *http.Request, ctx *
 }
 
 // world.mt, map_meta.txt, bx_provision.json and minetest.conf of the schematic, matching the dependency pack.
-// Edit mode: with the token and the saved player state of the caller, play mode: neither (read-only placement)
+// Edit mode: with the token and the saved player state of the caller,
+// play mode: read-only placement without token, starting at the start view of the 3d viewer (if set)
 func (api *Api) GetWasmConfigPack(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
 	schema, deps, edit := api.loadWasmSchema(w, ctx, mux.Vars(r)["schema_uid"])
 	if schema == nil {
@@ -150,6 +151,12 @@ func (api *Api) GetWasmConfigPack(w http.ResponseWriter, r *http.Request, ctx *S
 		player, err = api.restorableWasmState(schema, ctx.Claims.UserUID)
 		if SendIfError(w, err) {
 			return
+		}
+	} else if schema.ViewCamera != nil {
+		// play mode: start at the 3d viewer start view, unless the schematic was resized since
+		p := schema.ViewCamera.PlayerState()
+		if p.ValidatePositions(schema) == nil {
+			player = p
 		}
 	}
 	data, err := api.core.WasmConfigPack(schema.UID, token, deps_pack.Manifest, player)

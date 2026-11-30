@@ -127,3 +127,20 @@ func (s *WasmPlayerState) WithoutPositions() *WasmPlayerState {
 	c.WorldEdit = nil
 	return &c
 }
+
+// eye height of the player above its position (the feet), luanti default of the player object
+const WasmPlayerEyeHeight = 1.625
+
+// the player state to start at the camera (3d viewer start view): the eyes at the camera position, looking at the target.
+// Both are engine coordinates relative to the schema origin, same as the player state positions.
+// Luanti look angles: yaw 0 faces +z and turns towards -x (core.dir_to_yaw), positive pitch looks down
+func (c *SchemaViewCamera) PlayerState() *WasmPlayerState {
+	dx := c.Target.X - c.Position.X
+	dy := c.Target.Y - c.Position.Y
+	dz := c.Target.Z - c.Position.Z
+	return &WasmPlayerState{
+		Position: &Vector3{X: c.Position.X, Y: c.Position.Y - WasmPlayerEyeHeight, Z: c.Position.Z},
+		Yaw:      math.Atan2(-dx, dz),
+		Pitch:    math.Atan2(-dy, math.Hypot(dx, dz)),
+	}
+}

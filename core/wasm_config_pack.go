@@ -7,6 +7,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/klauspost/compress/zstd"
@@ -74,7 +75,11 @@ func (c *Core) WasmConfigPack(schema_uid, token string, deps *WasmPackManifest, 
 		}
 	}
 
-	err = writeTarFile(tw, WasmPackMinetestConf, []byte(c.wasmMinetestConf()))
+	var spawn *types.Vector3
+	if player != nil {
+		spawn = player.Position
+	}
+	err = writeTarFile(tw, WasmPackMinetestConf, []byte(c.wasmMinetestConf(spawn)))
 	if err != nil {
 		return nil, err
 	}
@@ -120,11 +125,17 @@ func (c *Core) WasmConfigPack(schema_uid, token string, deps *WasmPackManifest, 
 	return buf.Bytes(), nil
 }
 
-// client settings, the blockexchange mod talks to this server
-func (c *Core) wasmMinetestConf() string {
+// client settings, the blockexchange mod talks to this server.
+// spawn (optional): the position of the player state, the mod restores it only after the provisioning (which can take a while),
+// as static spawnpoint the player joins there right away. The schematic is placed at 0,0,0: relative = absolute coordinates
+func (c *Core) wasmMinetestConf(spawn *types.Vector3) string {
 	sb := strings.Builder{}
 	sb.WriteString(wasmPackMinetestConf)
 	fmt.Fprintf(&sb, "texture_path = /%s\n", WasmPackTextureDir)
+	if spawn != nil {
+		// parentheses: parsed by all luanti versions
+		fmt.Fprintf(&sb, "static_spawnpoint = (%s,%s,%s)\n", formatConfFloat(spawn.X), formatConfFloat(spawn.Y), formatConfFloat(spawn.Z))
+	}
 	if c.cfg.BaseURL != "" {
 		fmt.Fprintf(&sb, "blockexchange.url = %s\n", c.cfg.BaseURL)
 	}
@@ -140,4 +151,9 @@ func wasmWorldMT(deps *WasmPackManifest) string {
 	}
 	sb.WriteString(wasmPackWorldMT)
 	return sb.String()
+}
+
+// shortest representation without exponent (luanti parses the settings with stof)
+func formatConfFloat(v float64) string {
+	return strconv.FormatFloat(v, 'f', -1, 64)
 }

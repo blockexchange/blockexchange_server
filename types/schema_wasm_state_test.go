@@ -81,3 +81,29 @@ func TestWasmPlayerStateValidation(t *testing.T) {
 		assert.Error(t, s.ValidatePositions(schema), name)
 	}
 }
+
+func TestViewCameraPlayerState(t *testing.T) {
+	look := func(dx, dy, dz float64) *WasmPlayerState {
+		c := &SchemaViewCamera{Position: Vector3{X: 1, Y: 2, Z: 3}, Target: Vector3{X: 1 + dx, Y: 2 + dy, Z: 3 + dz}}
+		return c.PlayerState()
+	}
+
+	// the eyes at the camera position
+	s := look(0, 0, 1)
+	assert.Equal(t, &Vector3{X: 1, Y: 2 - WasmPlayerEyeHeight, Z: 3}, s.Position)
+	assert.InDelta(t, 0, s.Yaw, 1e-9)
+	assert.InDelta(t, 0, s.Pitch, 1e-9)
+
+	// luanti yaw: 0 faces +z, turning towards -x
+	assert.InDelta(t, math.Pi/2, look(-1, 0, 0).Yaw, 1e-9)
+	assert.InDelta(t, -math.Pi/2, look(1, 0, 0).Yaw, 1e-9)
+	assert.InDelta(t, math.Pi, math.Abs(look(0, 0, -1).Yaw), 1e-9)
+
+	// positive pitch looks down
+	assert.InDelta(t, math.Pi/4, look(0, -1, 1).Pitch, 1e-9)
+	assert.InDelta(t, -math.Pi/4, look(0, 1, 1).Pitch, 1e-9)
+	assert.InDelta(t, math.Pi/2, look(0, -1, 0).Pitch, 1e-9)
+
+	// valid player state content
+	assert.NoError(t, look(-3, -2, 5).ValidateContent())
+}

@@ -375,6 +375,8 @@ func TestWasmBuiltinAndConfigPack(t *testing.T) {
 	provision = &core.WasmProvision{}
 	assert.NoError(t, json.Unmarshal([]byte(readPackData(t, data)["luanti/worlds/world/bx_provision.json"]), provision))
 	assert.Equal(t, player, provision.Player)
+	// the player joins at the restored position right away (static spawnpoint, the schematic is placed at 0,0,0)
+	assert.Contains(t, readPackData(t, data)["luanti/minetest.conf"], "static_spawnpoint = (1.5,2,-3)\n")
 
 	// read-only ("Play Online"): no token, nothing saved
 	data, err = c.WasmConfigPack("a681b2e3-f44a-47e5-b862-5c4714709040", "", deps.Manifest, nil)
@@ -389,6 +391,8 @@ func TestWasmBuiltinAndConfigPack(t *testing.T) {
 	assert.Contains(t, conf, embedded("minetest.conf"))
 	assert.Contains(t, conf, "blockexchange.url = https://bx.example.com\n")
 	assert.Contains(t, conf, "texture_path = /luanti/textures/bx\n")
+	// no player state: the default spawn
+	assert.NotContains(t, conf, "static_spawnpoint")
 
 	// loading screen textures
 	for _, name := range []string{"progress_bar.png", "progress_bar_bg.png"} {

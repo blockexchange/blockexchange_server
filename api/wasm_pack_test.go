@@ -183,6 +183,30 @@ func TestWasmPackRoutes(t *testing.T) {
 	assert.Equal(t, 200, rec.Code)
 	assert.Equal(t, etag, rec.Header().Get("ETag"))
 
+	// play mode starts at the start view of the 3d viewer
+	camera := &types.SchemaViewCamera{Position: types.Vector3{X: 5, Y: 6, Z: 7}, Target: types.Vector3{X: 5, Y: 6, Z: 8}}
+	assert.NoError(t, a.SchemaRepo.UpdateViewCamera(schema.UID, camera))
+	for _, user := range []*types.User{other, nil} {
+		p := provision_of(user)
+		assert.Equal(t, camera.PlayerState(), p.Player)
+		assert.Empty(t, p.Token)
+		assert.False(t, p.SavePlayerState)
+	}
+	w = call(a.GetWasmConfigPack, nil, "")
+	assert.Contains(t, string(readPackFile(t, w.Body.Bytes(), core.WasmPackMinetestConf)), "static_spawnpoint = (5,4.375,7)\n")
+	// the camera changed: new config pack
+	assert.NotEqual(t, etag, w.Header().Get("ETag"))
+
+	// a camera outside the (resized) schema: default spawn
+	assert.NoError(t, a.SchemaRepo.UpdateViewCamera(schema.UID, &types.SchemaViewCamera{
+		Position: types.Vector3{X: 5000, Y: 6, Z: 7}, Target: types.Vector3{X: 5, Y: 6, Z: 8},
+	}))
+	assert.Nil(t, provision_of(nil).Player)
+
+	// the owner keeps the saved state (none yet for the camera): the start view only applies to play mode
+	assert.NoError(t, a.SchemaRepo.UpdateViewCamera(schema.UID, camera))
+	assert.Nil(t, provision().Player)
+
 	player := &types.WasmPlayerState{
 		Position:  &types.Vector3{X: 10, Y: 2, Z: 3},
 		Yaw:       1,
