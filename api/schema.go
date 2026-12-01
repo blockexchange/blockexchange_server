@@ -327,7 +327,6 @@ func (api Api) UpdateSchemaInfo(w http.ResponseWriter, r *http.Request, ctx *Sec
 			return
 		}
 
-		go core.UpdateSchemaFeed(schema, user)
 		notify.SchemaCreated(schema, user.Name)
 	}
 

@@ -31,7 +31,6 @@ Required:
 * **BLOCKEXCHANGE_KEY** private key to sign the json web tokens with
 
 Optional:
-* **DISCORD_SCHEMA_FEED_URL** discord webhook for the "new schema" feed
 * **NTFY_URL** ntfy server url (for example `https://ntfy.sh`), enables notifications for signups, new schematics and bio changes
 * **NTFY_TOPIC** ntfy topic to publish to
 * **NTFY_USERNAME** / **NTFY_PASSWORD** optional basic auth credentials for the ntfy server
