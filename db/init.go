@@ -88,6 +88,7 @@ func Init() (*Repositories, error) {
 
 	repos := NewRepositories(g, db, pgl)
 	repos.SchemaChanges = notifier
+	repos.IRCRelay = NewIRCRelay(db, url)
 	return repos, nil
 }
 

@@ -25,7 +25,7 @@ var irc_conn *ircevent.Connection
 
 // StartIRC connects to the configured irc server in the background, no-op if not configured
 func StartIRC() {
-	if irc_server == "" || irc_channel == "" {
+	if !IRCConfigured() {
 		return
 	}
 
@@ -103,8 +103,45 @@ func IRCDigestHour() int {
 	return h
 }
 
-// ircSend posts the lines (in order) to the configured channel in the background, errors are only logged
+// set once at startup on the nodes without irc connection, forwards the lines to the worker node
+var irc_forward func(lines []string) error
+
+// IRCConfigured returns true if the irc server and channel are configured
+func IRCConfigured() bool {
+	return irc_server != "" && irc_channel != ""
+}
+
+// SetIRCForwarder sets the function that forwards the messages to the irc-connected node (call before serving requests)
+func SetIRCForwarder(fn func(lines []string) error) {
+	irc_forward = fn
+}
+
+// IRCRelayed posts the lines forwarded from another node, only on the local connection
+func IRCRelayed(lines []string) {
+	ircPost(lines)
+}
+
+// ircSend posts the lines on the local connection, or forwards them to the irc-connected node
 func ircSend(lines ...string) {
+	if irc_conn != nil {
+		ircPost(lines)
+		return
+	}
+
+	forward := irc_forward
+	if forward == nil || !IRCConfigured() {
+		return
+	}
+	go func() {
+		err := forward(lines)
+		if err != nil {
+			logrus.WithError(err).Warn("irc forward failed")
+		}
+	}()
+}
+
+// ircPost posts the lines (in order) to the configured channel in the background, errors are only logged
+func ircPost(lines []string) {
 	conn := irc_conn
 	if conn == nil {
 		return

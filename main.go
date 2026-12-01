@@ -31,12 +31,22 @@ func main() {
 		panic(err)
 	}
 
-	// irc notifications for new schematics (if configured)
-	notify.StartIRC()
-
 	repos, err := db.Init()
 	if err != nil {
 		panic(err)
+	}
+
+	// irc notifications (if configured): the worker node holds the connection, the other nodes forward to it
+	if notify.IRCConfigured() {
+		if cfg.ExecuteJobs {
+			notify.StartIRC()
+			err = repos.IRCRelay.Listen(notify.IRCRelayed)
+			if err != nil {
+				panic(err)
+			}
+		} else {
+			notify.SetIRCForwarder(repos.IRCRelay.Publish)
+		}
 	}
 
 	// populate database with test data (users, tokens)

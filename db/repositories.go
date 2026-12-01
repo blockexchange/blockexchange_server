@@ -28,6 +28,8 @@ type Repositories struct {
 	PGLock                    *pglock.Client
 	// schema mtime change notifications (only set up by Init, nil otherwise)
 	SchemaChanges *SchemaChangeNotifier
+	// irc message forwarding to the worker node (only set up by Init, nil otherwise)
+	IRCRelay *IRCRelay
 }
 
 func NewRepositories(g *gorm.DB, DB *sql.DB, pgl *pglock.Client) *Repositories {
