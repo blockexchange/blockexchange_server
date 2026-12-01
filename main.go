@@ -4,6 +4,7 @@ import (
 	"blockexchange/api"
 	"blockexchange/db"
 	"blockexchange/jobs"
+	"blockexchange/notify"
 	"blockexchange/types"
 	"context"
 	"net/http"
@@ -29,6 +30,9 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+
+	// irc notifications for new schematics (if configured)
+	notify.StartIRC()
 
 	repos, err := db.Init()
 	if err != nil {

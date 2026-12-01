@@ -47,12 +47,16 @@ func UserSignup(user *types.User) {
 // SchemaCreated notifies about a newly created (completed) schematic
 func SchemaCreated(schema *types.Schema, username string) {
 	preview := baseURL() + "/api/schema/" + url.PathEscape(schema.UID) + "/screenshot"
+	message := fmt.Sprintf("Schematic '%s' created by '%s' (%dx%dx%d)", schema.Name, username, schema.SizeX, schema.SizeY, schema.SizeZ)
+	click := link("/schema/" + url.PathEscape(username) + "/" + url.PathEscape(schema.Name))
+
+	ircSend(message + ": " + *click)
 
 	sendAsync(&NtfyNotification{
 		Title:    "New schematic",
-		Message:  fmt.Sprintf("Schematic '%s' created by '%s' (%dx%dx%d)", schema.Name, username, schema.SizeX, schema.SizeY, schema.SizeZ),
+		Message:  message,
 		Tags:     []string{"building_construction"},
-		Click:    link("/schema/" + url.PathEscape(username) + "/" + url.PathEscape(schema.Name)),
+		Click:    click,
 		Priority: 3,
 		Attach:   &preview,
 		Filename: schema.Name + ".png",

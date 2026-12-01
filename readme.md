@@ -34,6 +34,11 @@ Optional:
 * **NTFY_URL** ntfy server url (for example `https://ntfy.sh`), enables notifications for signups, new schematics and bio changes
 * **NTFY_TOPIC** ntfy topic to publish to
 * **NTFY_USERNAME** / **NTFY_PASSWORD** optional basic auth credentials for the ntfy server
+* **IRC_SERVER** irc server as `host:port` (for example `irc.libera.chat:6697`), enables irc notifications for new schematics
+* **IRC_CHANNEL** irc channel to post to (for example `#blockexchange`)
+* **IRC_NICK** irc nickname (default: `blockexchange`)
+* **IRC_TLS** set to `false` to connect without tls (default: `true`)
+* **IRC_SASL_LOGIN** / **IRC_SASL_PASSWORD** optional SASL credentials (nickserv account)
 * **BASE_URL** Application base url, used for redirects (without trailing slash)
 * **DEFAULT_ROLE** Role assigned to newly registered users, `DEFAULT` (default) or `ADMIN`
 * **WASM_PACK_CACHE_DIR** Cache directory for the game/mod packs of the "Edit Online" client (default: `blockexchange-wasm-packs` in the temp directory, max 2 GB, least recently used packs are removed first)
