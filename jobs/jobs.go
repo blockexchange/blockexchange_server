@@ -5,6 +5,7 @@ import (
 	"blockexchange/core"
 	"blockexchange/db"
 	"blockexchange/metrics"
+	"blockexchange/notify"
 	"blockexchange/types"
 	"fmt"
 	"time"
@@ -23,6 +24,7 @@ func Start(repos *db.Repositories, api *api.Api) {
 		go updateScreenshots(c, api.SchemaSearchRepo, repos.PGLock)
 		go syncLuantiMedia(c, repos.PGLock)
 		go syncGitMedia(c, repos.PGLock)
+		go ircDigest(api.SchemaSearchRepo, repos.PGLock)
 	}
 	// per-node stats job
 	go updateStats(api, repos.PGLock)
@@ -123,6 +125,60 @@ func syncGitMedia(c *core.Core, pgl *pglock.Client) {
 	runLocked(pgl, "git-media-sync", time.Hour, func() error {
 		// errors are handled per source
 		c.SyncDueGitMediaSources(24 * time.Hour)
+		return nil
+	})
+}
+
+// digestSlot returns the most recent digest time (hour:00 utc) at or before now
+func digestSlot(now time.Time, hour int) time.Time {
+	now = now.UTC()
+	slot := time.Date(now.Year(), now.Month(), now.Day(), hour, 0, 0, 0, time.UTC)
+	if slot.After(now) {
+		slot = slot.AddDate(0, 0, -1)
+	}
+	return slot
+}
+
+// posts a daily irc digest of the schematics updated in the last 24h
+func ircDigest(sr *db.SchemaSearchRepository, pgl *pglock.Client) {
+	hour := notify.IRCDigestHour()
+	// only future slots fire, a restart after the digest time doesn't resend it (in-memory state)
+	lastSlot := digestSlot(time.Now(), hour)
+
+	runLocked(pgl, "irc-digest", 5*time.Minute, func() error {
+		now := time.Now()
+		slot := digestSlot(now, hour)
+		if !slot.After(lastSlot) || !notify.IRCConnected() {
+			// not due yet, or not connected (retried on the next run)
+			return nil
+		}
+
+		complete := true
+		from := now.Add(-24 * time.Hour).UnixMilli()
+		limit := 5
+		order_column := "mtime"
+		order_direction := "desc"
+		search := &types.SchemaSearchRequest{
+			Complete:       &complete,
+			FromMtime:      &from,
+			OrderColumn:    &order_column,
+			OrderDirection: &order_direction,
+		}
+
+		total, err := sr.Count(search)
+		if err != nil {
+			return fmt.Errorf("schema count: %w", err)
+		}
+		search.Limit = &limit
+		list, err := sr.Search(search)
+		if err != nil {
+			return fmt.Errorf("schema search: %w", err)
+		}
+
+		if len(list) > 0 {
+			notify.SchemaDigest(list, total)
+		}
+		lastSlot = slot
 		return nil
 	})
 }

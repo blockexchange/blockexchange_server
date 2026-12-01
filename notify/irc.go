@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -88,21 +89,37 @@ func sanitizeIRC(msg string) string {
 	return strings.NewReplacer("\r", " ", "\n", " ", "\x00", "").Replace(msg)
 }
 
-// ircSend posts a message to the configured channel in the background, errors are only logged
-func ircSend(msg string) {
+// IRCConnected returns true if the irc connection is configured and currently established
+func IRCConnected() bool {
+	return irc_conn != nil && irc_conn.Connected()
+}
+
+// IRCDigestHour returns the utc hour of the daily digest (IRC_DIGEST_HOUR, default 18)
+func IRCDigestHour() int {
+	h, err := strconv.Atoi(os.Getenv("IRC_DIGEST_HOUR"))
+	if err != nil || h < 0 || h > 23 {
+		return 18
+	}
+	return h
+}
+
+// ircSend posts the lines (in order) to the configured channel in the background, errors are only logged
+func ircSend(lines ...string) {
 	conn := irc_conn
 	if conn == nil {
 		return
 	}
-	msg = sanitizeIRC(msg)
 
 	go func() {
-		err := conn.Privmsg(irc_channel, msg)
-		if err != nil {
-			logrus.WithFields(logrus.Fields{
-				"channel": irc_channel,
-				"err":     err.Error(),
-			}).Warn("irc notification failed")
+		for _, line := range lines {
+			err := conn.Privmsg(irc_channel, sanitizeIRC(line))
+			if err != nil {
+				logrus.WithFields(logrus.Fields{
+					"channel": irc_channel,
+					"err":     err.Error(),
+				}).Warn("irc notification failed")
+				return
+			}
 		}
 	}()
 }

@@ -93,3 +93,33 @@ func SchemaStarred(schema *types.Schema, owner string, starredBy string) {
 		Priority: 2,
 	})
 }
+
+func schemaLink(username, name string) string {
+	return *link("/schema/" + url.PathEscape(username) + "/" + url.PathEscape(name))
+}
+
+// digestLines formats the daily digest: a header and one line per schematic
+func digestLines(list []*types.SchemaSearchResponse, total int64) []string {
+	plural := "s"
+	if total == 1 {
+		plural = ""
+	}
+	header := fmt.Sprintf("Daily digest: %d schematic%s updated in the last 24h", total, plural)
+	if total > int64(len(list)) {
+		header += fmt.Sprintf(", latest %d:", len(list))
+	}
+
+	lines := []string{header}
+	for _, e := range list {
+		s := e.Schema
+		lines = append(lines, fmt.Sprintf("'%s' by '%s': %dx%dx%d, %d parts, %d views, %d downloads, %d stars - %s",
+			s.Name, e.Username, s.SizeX, s.SizeY, s.SizeZ, s.TotalParts, s.Views, s.Downloads, s.Stars,
+			schemaLink(e.Username, s.Name)))
+	}
+	return lines
+}
+
+// SchemaDigest posts the daily digest of updated schematics to irc
+func SchemaDigest(list []*types.SchemaSearchResponse, total int64) {
+	ircSend(digestLines(list, total)...)
+}

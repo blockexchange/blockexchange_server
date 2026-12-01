@@ -39,6 +39,7 @@ Optional:
 * **IRC_NICK** irc nickname (default: `blockexchange`)
 * **IRC_TLS** set to `false` to connect without tls (default: `true`)
 * **IRC_SASL_LOGIN** / **IRC_SASL_PASSWORD** optional SASL credentials (nickserv account)
+* **IRC_DIGEST_HOUR** utc hour of the daily irc digest with the latest updated schematics (default: `18`, only on the `EXECUTE_JOBS=true` instance)
 * **BASE_URL** Application base url, used for redirects (without trailing slash)
 * **DEFAULT_ROLE** Role assigned to newly registered users, `DEFAULT` (default) or `ADMIN`
 * **WASM_PACK_CACHE_DIR** Cache directory for the game/mod packs of the "Edit Online" client (default: `blockexchange-wasm-packs` in the temp directory, max 2 GB, least recently used packs are removed first)
