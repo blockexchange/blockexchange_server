@@ -24,7 +24,7 @@ func main() {
 		logrus.SetLevel(logrus.DebugLevel)
 	}
 
-	logrus.Info("Starting")
+	logrus.WithField("version", notify.Version()).Info("Starting")
 	cfg := types.CreateConfig()
 	err := cfg.Validate()
 	if err != nil {
@@ -84,6 +84,8 @@ func main() {
 
 	// start background jobs
 	jobs.Start(repos, api)
+
+	notify.ServerStarted(cfg.ExecuteJobs)
 
 	go func() {
 		// listen to web requests

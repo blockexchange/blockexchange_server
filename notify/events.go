@@ -123,3 +123,20 @@ func digestLines(list []*types.SchemaSearchResponse, total int64) []string {
 func SchemaDigest(list []*types.SchemaSearchResponse, total int64) {
 	ircSend(digestLines(list, total)...)
 }
+
+// ServerStarted notifies about a server (re-)start with the running version (ntfy only)
+func ServerStarted(executeJobs bool) {
+	role := "web"
+	if executeJobs {
+		role = "worker"
+	}
+	host, _ := os.Hostname()
+
+	sendAsync(&NtfyNotification{
+		Title:    "Server started",
+		Message:  fmt.Sprintf("Node '%s' (%s) started, version: %s", host, role, Version()),
+		Tags:     []string{"rocket"},
+		Click:    link("/"),
+		Priority: 2,
+	})
+}
