@@ -15,6 +15,8 @@ type NtfyNotification struct {
 	Tags     []string `json:"tags"`
 	Click    *string  `json:"click"`
 	Priority int      `json:"priority"`
+	Attach   *string  `json:"attach,omitempty"`
+	Filename string   `json:"filename,omitempty"`
 }
 
 var ntfy_url = os.Getenv("NTFY_URL")
