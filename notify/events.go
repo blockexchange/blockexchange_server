@@ -82,3 +82,14 @@ func UserBioUpdated(user *types.User) {
 		Priority: 2,
 	})
 }
+
+// SchemaStarred notifies about a new star on a schematic (ntfy only)
+func SchemaStarred(schema *types.Schema, owner string, starredBy string) {
+	sendAsync(&NtfyNotification{
+		Title:    fmt.Sprintf("New star: %s", schema.Name),
+		Message:  fmt.Sprintf("'%s' starred the schematic '%s' by '%s' (%d stars)", starredBy, schema.Name, owner, schema.Stars),
+		Tags:     []string{"star"},
+		Click:    link("/schema/" + url.PathEscape(owner) + "/" + url.PathEscape(schema.Name)),
+		Priority: 2,
+	})
+}

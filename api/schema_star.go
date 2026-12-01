@@ -1,6 +1,7 @@
 package api
 
 import (
+	"blockexchange/notify"
 	"blockexchange/types"
 	"net/http"
 
@@ -31,7 +32,23 @@ func (api *Api) StarSchema(w http.ResponseWriter, r *http.Request, ctx *SecureCo
 	}
 
 	err = api.SchemaRepo.CalculateStats(schema_uid)
+	if err == nil {
+		api.notifySchemaStarred(schema_uid, ctx.Claims.Username)
+	}
 	Send(w, true, err)
+}
+
+// notifySchemaStarred sends a best-effort notification about the new star, lookup errors are ignored
+func (api *Api) notifySchemaStarred(schema_uid, starredBy string) {
+	schema, err := api.SchemaRepo.GetSchemaByUID(schema_uid)
+	if err != nil || schema == nil {
+		return
+	}
+	owner, err := api.UserRepo.GetUserByUID(schema.UserUID)
+	if err != nil || owner == nil {
+		return
+	}
+	notify.SchemaStarred(schema, owner.Name, starredBy)
 }
 
 func (api *Api) UnStarSchema(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
