@@ -2,6 +2,7 @@ package api
 
 import (
 	"blockexchange/core"
+	"blockexchange/notify"
 	"blockexchange/types"
 	"encoding/json"
 	"fmt"
@@ -278,6 +279,10 @@ func (api *Api) SetUserBio(w http.ResponseWriter, r *http.Request, ctx *SecureCo
 	}
 
 	err = api.UserRepo.UpdateBio(user_uid, req.Bio)
+	if err == nil && user.Bio != req.Bio {
+		user.Bio = req.Bio
+		notify.UserBioUpdated(user)
+	}
 	user.Bio = req.Bio
 	Send(w, user, err)
 }

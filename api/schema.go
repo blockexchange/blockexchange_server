@@ -3,6 +3,7 @@ package api
 import (
 	"blockexchange/core"
 	"blockexchange/metrics"
+	"blockexchange/notify"
 	"blockexchange/types"
 	"encoding/json"
 	"fmt"
@@ -327,6 +328,7 @@ func (api Api) UpdateSchemaInfo(w http.ResponseWriter, r *http.Request, ctx *Sec
 		}
 
 		go core.UpdateSchemaFeed(schema, user)
+		notify.SchemaCreated(schema, user.Name)
 	}
 
 	Send(w, schema, nil)

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"blockexchange/notify"
 	"blockexchange/types"
 	"fmt"
 	"time"
@@ -62,6 +63,8 @@ func (c *Core) RegisterOauth(user_info *oauth.OauthUserInfo) (*types.User, error
 		return nil, err
 	}
 
+	notify.UserSignup(user)
+
 	return user, nil
 }
 
@@ -101,6 +104,8 @@ func (c *Core) RegisterLocal(rr *types.RegisterRequest) (*types.User, *types.Che
 	if err != nil {
 		return nil, nil, err
 	}
+
+	notify.UserSignup(user)
 
 	return user, resp, nil
 }

@@ -1,0 +1,76 @@
+package notify
+
+import (
+	"blockexchange/types"
+	"fmt"
+	"net/url"
+	"os"
+
+	"github.com/sirupsen/logrus"
+)
+
+const maxBioPreview = 500
+
+func baseURL() string {
+	return os.Getenv("BASE_URL")
+}
+
+func link(path string) *string {
+	s := baseURL() + "/#" + path
+	return &s
+}
+
+// sendAsync sends the notification in the background, errors are only logged
+func sendAsync(nn *NtfyNotification) {
+	go func() {
+		err := Send(nn, true)
+		if err != nil {
+			logrus.WithFields(logrus.Fields{
+				"title": nn.Title,
+				"err":   err.Error(),
+			}).Warn("ntfy notification failed")
+		}
+	}()
+}
+
+// UserSignup notifies about a newly registered user
+func UserSignup(user *types.User) {
+	sendAsync(&NtfyNotification{
+		Title:    "New user signup",
+		Message:  fmt.Sprintf("User '%s' registered (type: %s)", user.Name, user.Type),
+		Tags:     []string{"bust_in_silhouette"},
+		Click:    link("/user/" + url.PathEscape(user.Name)),
+		Priority: 3,
+	})
+}
+
+// SchemaCreated notifies about a newly created (completed) schematic
+func SchemaCreated(schema *types.Schema, username string) {
+	sendAsync(&NtfyNotification{
+		Title:    "New schematic",
+		Message:  fmt.Sprintf("Schematic '%s' created by '%s' (%dx%dx%d)", schema.Name, username, schema.SizeX, schema.SizeY, schema.SizeZ),
+		Tags:     []string{"building_construction"},
+		Click:    link("/schema/" + url.PathEscape(username) + "/" + url.PathEscape(schema.Name)),
+		Priority: 3,
+	})
+}
+
+// UserBioUpdated notifies about a changed user bio
+func UserBioUpdated(user *types.User) {
+	bio := []rune(user.Bio)
+	preview := string(bio)
+	if len(bio) > maxBioPreview {
+		preview = string(bio[:maxBioPreview]) + "…"
+	}
+	if preview == "" {
+		preview = "(bio cleared)"
+	}
+
+	sendAsync(&NtfyNotification{
+		Title:    fmt.Sprintf("Bio updated: %s", user.Name),
+		Message:  preview,
+		Tags:     []string{"memo"},
+		Click:    link("/user/" + url.PathEscape(user.Name)),
+		Priority: 2,
+	})
+}

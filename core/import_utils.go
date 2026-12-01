@@ -1,6 +1,7 @@
 package core
 
 import (
+	"blockexchange/notify"
 	"blockexchange/parser"
 	"blockexchange/types"
 	"fmt"
@@ -121,7 +122,20 @@ func (c *Core) PostImport(schema *types.Schema) (*types.Schema, error) {
 		return nil, fmt.Errorf("preview update error: %v", err)
 	}
 
-	return c.repos.SchemaRepo.GetSchemaByUID(schema.UID)
+	schema, err = c.repos.SchemaRepo.GetSchemaByUID(schema.UID)
+	if err != nil {
+		return nil, fmt.Errorf("get schema error: %v", err)
+	}
+
+	user, err := c.repos.UserRepo.GetUserByUID(schema.UserUID)
+	if err != nil {
+		return nil, fmt.Errorf("get user error: %v", err)
+	}
+	if user != nil {
+		notify.SchemaCreated(schema, user.Name)
+	}
+
+	return schema, nil
 }
 
 func (c *Core) FindUnusedSchemaname(schemaname, username string) (string, error) {
