@@ -1,6 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router';
 
 import Import from './components/pages/Import.vue';
+import SchemaNew from './components/pages/SchemaNew.vue';
 import Login from './components/pages/Login.vue';
 import Mod from './components/pages/Mod.vue';
 import Profile from './components/pages/Profile.vue';
@@ -61,6 +62,8 @@ const routes: RouteRecordRaw[] = [{
 	path: "/collections/:username/:collection_name", component: UserCollection, props: true
 },{
 	path: "/import", component: Import
+},{
+	path: "/new", component: SchemaNew
 },{
 	path: "/starred", component: StarredSchemas
 },{

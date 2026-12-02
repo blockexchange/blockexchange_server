@@ -75,6 +75,8 @@ func (api *Api) SetupRoutes(r *mux.Router, cfg *types.Config) {
 	r.HandleFunc("/api/export_bx/{schema_uid}/{filename}", api.ExportBXSchema).Methods(http.MethodGet)
 	r.HandleFunc("/api/export_mts/{schema_uid}/{filename}", api.ExportMTSSchema).Methods(http.MethodGet)
 	r.HandleFunc("/api/import/{filename}", api.Secure(api.ImportSchematic)).Methods(http.MethodPost)
+	r.HandleFunc("/api/schema_templates", api.GetSchemaTemplates).Methods(http.MethodGet)
+	r.HandleFunc("/api/schema_new", api.Secure(api.CreateSchemaFromTemplate)).Methods(http.MethodPost)
 
 	r.HandleFunc("/api/tags", api.GetTags).Methods(http.MethodGet)
 	r.HandleFunc("/api/tags", api.Secure(api.CreateTag)).Methods(http.MethodPost)

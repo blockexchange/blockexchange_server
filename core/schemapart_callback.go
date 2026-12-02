@@ -11,6 +11,10 @@ func (c *Core) SchemapartCallback(schema_uid string, cb func(sp *types.SchemaPar
 	if err != nil {
 		return fmt.Errorf("get first schema error: %v", err)
 	}
+	if schemapart == nil {
+		// no parts (only air)
+		return nil
+	}
 	err = cb(schemapart)
 	if err != nil {
 		return fmt.Errorf("callback error: %v", err)

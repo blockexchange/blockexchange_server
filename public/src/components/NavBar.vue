@@ -115,6 +115,11 @@ async function do_logout() {
 								</router-link>
 							</li>
 							<li>
+								<router-link to="/new" class="dropdown-item">
+									<i class="fa fa-plus fa-fw"></i> New schematic
+								</router-link>
+							</li>
+							<li>
 								<router-link to="/profile" class="dropdown-item">
 									<i class="fa fa-gear fa-fw"></i> Account &amp; access tokens
 								</router-link>

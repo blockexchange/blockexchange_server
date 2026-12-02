@@ -286,3 +286,28 @@ export interface SchemaPart {
 	// base64 (unpadded) of the zlib compressed json metadata (node_mapping, size, ...)
 	metadata: string;
 }
+
+export type SchemaTemplateFillKind = "corners";
+
+export interface SchemaTemplateFill {
+	kind: SchemaTemplateFillKind;
+	node: string;
+}
+
+// predefined starting point for a new schematic
+export interface SchemaTemplate {
+	id: string;
+	title: string;
+	description: string;
+	dependencies: SchemaModDependencyRequest[];
+	fills: SchemaTemplateFill[];
+}
+
+export interface SchemaNewRequest {
+	name: string;
+	size_x: number;
+	size_y: number;
+	size_z: number;
+	template: string;
+	description: string;
+}

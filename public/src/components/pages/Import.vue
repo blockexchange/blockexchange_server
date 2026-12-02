@@ -77,6 +77,10 @@ function on_drop(e: DragEvent) {
 				<input ref="upload" type="file" class="visually-hidden" @change="on_upload" multiple accept=".we,.mts,.zip"/>
 			</label>
 
+			<p class="small text-muted-bx text-center mb-4">
+				No file yet? <router-link to="/new">Start a new schematic from scratch</router-link> with a custom size and template.
+			</p>
+
 			<div class="list-group" v-if="store.results.length">
 				<div class="list-group-item d-flex align-items-center gap-3" v-for="(res, i) in store.results" :key="i">
 					<span class="spinner-border spinner-border-sm text-muted-bx" v-if="res.busy"></span>

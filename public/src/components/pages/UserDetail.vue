@@ -36,6 +36,7 @@ const count_entries = () => schema_count(search_body());
 		<template #actions="{ user }" v-if="is_own">
 			<router-link to="/profile" class="btn btn-sm btn-outline-primary" v-if="!user.bio"><i class="fa fa-id-card"></i> Add a bio</router-link>
 			<router-link to="/import" class="btn btn-sm btn-success"><i class="fa fa-upload"></i> Import files</router-link>
+			<router-link to="/new" class="btn btn-sm btn-outline-success"><i class="fa fa-plus"></i> New schematic</router-link>
 			<router-link :to="'/collections/' + username" class="btn btn-sm btn-outline-secondary" v-if="show_collections">
 				<i class="fa fa-object-group"></i> Collections
 			</router-link>
@@ -53,7 +54,8 @@ const count_entries = () => schema_count(search_body());
 			<schema-list :list="list" :show_author="false">
 				<template #empty>
 					<empty-state icon="cubes" title="No schematics yet" v-if="is_own">
-						<p>Save a build in-game with <code>/bx_save</code> or <router-link to="/import">import a file</router-link>.</p>
+						<p>Save a build in-game with <code>/bx_save</code> or <router-link to="/import">import a file</router-link>
+							or <router-link to="/new">start an empty one</router-link>.</p>
 						<router-link to="/mod">How to upload</router-link>
 					</empty-state>
 					<empty-state icon="cubes" :title="username + ' hasn\'t shared any schematics yet'" v-else/>

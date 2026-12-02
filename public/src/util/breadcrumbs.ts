@@ -13,6 +13,7 @@ export const MOD: BreadcrumbItem = { name: "Get the mod", icon: "download", link
 export const USERS: BreadcrumbItem = { name: "Users", icon: "users", link: "/users" };
 export const SEARCH: BreadcrumbItem = { name: "Browse", icon: "search", link: "/search" };
 export const SCHEMA_IMPORT: BreadcrumbItem = { name: "Import files", icon: "upload", link: "/import" };
+export const SCHEMA_NEW: BreadcrumbItem = { name: "New schematic", icon: "plus", link: "/new" };
 export const TAGS: BreadcrumbItem = { name: "Tags", icon: "tags", link: "/tags" };
 export const NODEDEFINITIONS: BreadcrumbItem = { name: "Node definitions", icon: "cube", link: "/nodedefinitions" };
 export const MEDIAFILES: BreadcrumbItem = { name: "Media files", icon: "image", link: "/mediafiles" };
