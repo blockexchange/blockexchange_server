@@ -7,6 +7,7 @@ import (
 	"blockexchange/notify"
 	"blockexchange/types"
 	"context"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -22,6 +23,8 @@ func main() {
 	logrus.SetLevel(logrus.InfoLevel)
 	if os.Getenv("LOGLEVEL") == "debug" {
 		logrus.SetLevel(logrus.DebugLevel)
+		// used by libraries logging via log/slog (oauth)
+		slog.SetLogLoggerLevel(slog.LevelDebug)
 	}
 
 	logrus.WithField("version", notify.Version()).Info("Starting")

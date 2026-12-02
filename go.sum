@@ -81,8 +81,8 @@ github.com/luanti-golang/mapparser v1.1.1 h1:9QQyCreYccLjgCfbY9nPLvICnyCf6YBoXU3
 github.com/luanti-golang/mapparser v1.1.1/go.mod h1:/8sLesCFhLzsvgBF354Ku64y5h1IQ5qxVC3Qp+zXgCE=
 github.com/luanti-golang/maprenderer v1.3.0 h1:b61/4vmk6Y3fF1GxPJmy8Ty0GLaaSBYAvpf6XYoW6OA=
 github.com/luanti-golang/maprenderer v1.3.0/go.mod h1:FQ8xIBPnaHC1LGFqV/AKYzXSrTtyK6rZVgFaFatFVAs=
-github.com/luanti-golang/oauth v1.1.0 h1:qAFOKG1/1pViiybmR3QVlLvTFIsW5JwocuCiXUfdKIc=
-github.com/luanti-golang/oauth v1.1.0/go.mod h1:PUAmZ8/aQ7LZJx6ecfO4XHfpIY/O9Mi0Ef+zB5OhXWM=
+github.com/luanti-golang/oauth v1.2.0 h1:QUYC7sjQYpcvLCeL0wfYAsxZkfJXJOebvAy2S6txhm8=
+github.com/luanti-golang/oauth v1.2.0/go.mod h1:PUAmZ8/aQ7LZJx6ecfO4XHfpIY/O9Mi0Ef+zB5OhXWM=
 github.com/luanti-golang/types v1.0.8 h1:NQpRglDgov4MXkFf2gzF6WQzUFQiGzou/9vNq+KGqUI=
 github.com/luanti-golang/types v1.0.8/go.mod h1:BpAmmRPIdas4nh2Ej4xKVDhQ/a0622jKdrrrAvRM7/4=
 github.com/mattn/go-sqlite3 v1.14.53 h1:mnTM0owzUMrKuLo+0w51NUiB0ir2Fo7kFXlPt/l3BGs=
