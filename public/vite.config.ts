@@ -44,6 +44,11 @@ export default defineConfig({
 				changeOrigin: false,
 				ws: true
 			},
+			// share links with the link preview tags, rendered by the go server
+			'^/schema/[^/]+/[^/]+$': {
+				target: process.env.API_TARGET || 'http://localhost:8080',
+				changeOrigin: false
+			},
 			'/api': {
 				target: process.env.API_TARGET || 'http://localhost:8080',
 				changeOrigin: true

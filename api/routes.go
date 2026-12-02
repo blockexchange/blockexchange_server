@@ -140,6 +140,9 @@ func (api *Api) SetupRoutes(r *mux.Router, cfg *types.Config) {
 	r.HandleFunc("/api/schemapart_count/by-mtime/{schema_uid}/{mtime}", api.CountNextSchemaPartByMtime)
 	r.HandleFunc("/api/schemapart_first/{schema_uid}", api.GetFirstSchemaPart)
 
+	// shareable schematic link with link previews (opengraph tags), forwards browsers to the webapp
+	r.HandleFunc("/schema/{username}/{name}", api.SchemaShare).Methods(http.MethodGet, http.MethodHead)
+
 	// oauth
 	if cfg.GithubOAuthConfig != nil {
 		oauth_handler := oauth.NewHandler(api.OauthCallback, cfg.GithubOAuthConfig)

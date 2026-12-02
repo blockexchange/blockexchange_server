@@ -18,7 +18,7 @@ func (api *Api) SetupLegacyRedirects(r *mux.Router) {
 		"/mod",
 		"/mods",
 		"/schema/{username}",
-		"/schema/{username}/{name}",
+		// "/schema/{username}/{name}" is the share link with link previews (see SchemaShare)
 		"/user/{username}",
 		"/collections/{username}",
 		"/collections/{username}/{collection_name}",

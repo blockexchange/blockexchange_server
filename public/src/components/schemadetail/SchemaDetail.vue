@@ -12,6 +12,7 @@ import SchemaDownload from "./SchemaDownload.vue";
 import SchemaCollection from "./SchemaCollection.vue";
 import SchemaModDependencies from "./SchemaModDependencies.vue";
 import SchemaPreviews from "./SchemaPreviews.vue";
+import SchemaShareButton from "./SchemaShareButton.vue";
 import ModBadge from "../ModBadge.vue";
 import TagBadge from "../TagBadge.vue";
 import CopyUidButton from "../CopyUidButton.vue";
@@ -199,6 +200,7 @@ async function delete_schema() {
 					<router-link :to="'/schema/' + username + '/' + schema.name + '/3d'" class="btn btn-outline-primary">
 						<i class="fa fa-cube"></i> 3D View
 					</router-link>
+					<schema-share-button :username="username" :name="schema.name"/>
 					<schema-star :schema_uid="schema.uid" v-model:stars="schema.stars"/>
 					<!-- everyone else (also anonymous): read-only, with a game dependency (computed by the server) -->
 					<router-link v-if="!allow_edit && is_wasm_enabled() && search_result.playable" :to="'/schema/' + username + '/' + schema.name + '/play'" class="btn btn-outline-success"

@@ -14,9 +14,9 @@ func TestLegacyRedirects(t *testing.T) {
 	(&Api{}).SetupLegacyRedirects(r)
 
 	tests := map[string]string{
-		"/schema/someuser/my%20schema": "/#/schema/someuser/my%20schema",
-		"/search?q=house&page=2":       "/#/search?q=house&page=2",
-		"/profile":                     "/#/profile",
+		"/schema/some%20user":    "/#/schema/some%20user",
+		"/search?q=house&page=2": "/#/search?q=house&page=2",
+		"/profile":               "/#/profile",
 	}
 
 	for path, expected := range tests {
