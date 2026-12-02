@@ -7,6 +7,54 @@ import { is_logged_in } from "../../service/login";
 
 const breadcrumb = [START, MOD];
 const logged_in = computed(is_logged_in);
+
+const command_groups = [{
+	title: "General",
+	commands: [
+		{ cmd: "/bx", params: "", desc: "Main menu with info and settings" },
+		{ cmd: "/bx_info", params: "", desc: "Info about the connected server" },
+		{ cmd: "/bx_pos1", params: "[pos]", desc: "Mark position 1 (uses WorldEdit positions if available)" },
+		{ cmd: "/bx_pos2", params: "[pos]", desc: "Mark position 2" },
+		{ cmd: "/bx_hud", params: "[on|off]", desc: "Toggle the hud" },
+		{ cmd: "/bx_cancel", params: "", desc: "Cancel the running job" },
+	]
+}, {
+	title: "Load",
+	commands: [
+		{ cmd: "/bx_load", params: "<username> <schemaname>", desc: "Place a schematic at pos1" },
+		{ cmd: "/bx_allocate", params: "<username> <schemaname>", desc: "Show the area a schematic would use" },
+		{ cmd: "/bx_placer", params: "<username> <schemaname>", desc: "Get a tool that places it on click" },
+	]
+}, {
+	title: "Upload",
+	commands: [
+		{ cmd: "/bx_login", params: "<username> <access_token>", desc: "Log in, or show the current login without parameters" },
+		{ cmd: "/bx_logout", params: "", desc: "Log out" },
+		{ cmd: "/bx_save", params: "<name>", desc: "Upload the marked area as a new schematic" },
+		{ cmd: "/bx_license", params: "[license]", desc: "Show or set the license for uploads (default CC0)" },
+	]
+}, {
+	title: "Sync",
+	commands: [
+		{ cmd: "/bx_sync", params: "", desc: "Sync menu: upload/download wizards and status of the region you are in" },
+		{ cmd: "/bx_sync list", params: "", desc: "List all synced regions" },
+		{ cmd: "/bx_sync status", params: "[id]", desc: "Status of a synced region" },
+		{ cmd: "/bx_sync push", params: "[id]", desc: "Upload the local changes" },
+		{ cmd: "/bx_sync pull", params: "[mine|theirs] [id]", desc: "Download and merge the remote changes" },
+		{ cmd: "/bx_sync autosave", params: "<on|off> [id]", desc: "Upload local changes automatically" },
+		{ cmd: "/bx_sync autopull", params: "<off|safe|mirror> [id]", desc: "Pull remote changes automatically" },
+		{ cmd: "/bx_sync unlink", params: "[id]", desc: "Remove the sync link, the build stays" },
+	]
+}, {
+	title: "Offline (local files)",
+	commands: [
+		{ cmd: "/bx_save_local", params: "<name>", desc: "Save the marked area to <world>/bxschems" },
+		{ cmd: "/bx_load_local", params: "<name>", desc: "Load a local schematic at pos1" },
+		{ cmd: "/bx_allocate_local", params: "<name>", desc: "Show the area a local schematic would use" },
+		{ cmd: "/bx_cleanup", params: "", desc: "Remove stray metadata and invalid param2 values" },
+		{ cmd: "/bx_emerge", params: "", desc: "Generate the marked area" },
+	]
+}];
 </script>
 
 <template>
@@ -108,15 +156,16 @@ const logged_in = computed(is_logged_in);
 				</div>
 			</section>
 			<section class="card">
-				<div class="card-header"><i class="fa fa-terminal"></i> Common commands</div>
-				<ul class="list-group list-group-flush small">
-					<li class="list-group-item"><b>/bx</b><br><span class="text-muted-bx">Info and settings menu</span></li>
-					<li class="list-group-item"><b>/bx_load</b> user name<br><span class="text-muted-bx">Place a schematic at pos1</span></li>
-					<li class="list-group-item"><b>/bx_allocate</b> user name<br><span class="text-muted-bx">Preview the area a schematic needs</span></li>
-					<li class="list-group-item"><b>/bx_placer</b> user name<br><span class="text-muted-bx">Get a tool that places it on click</span></li>
-					<li class="list-group-item"><b>/bx_save</b> name<br><span class="text-muted-bx">Upload the marked area</span></li>
-					<li class="list-group-item"><b>/bx_cancel</b><br><span class="text-muted-bx">Stop a running job</span></li>
-				</ul>
+				<div class="card-header"><i class="fa fa-terminal"></i> Chat commands</div>
+				<template v-for="group in command_groups" :key="group.title">
+					<div class="px-3 pt-3 pb-1 small fw-bold text-uppercase text-muted-bx">{{ group.title }}</div>
+					<ul class="list-group list-group-flush small">
+						<li class="list-group-item" v-for="cmd in group.commands" :key="cmd.cmd + cmd.params">
+							<b>{{ cmd.cmd }}</b> <span v-if="cmd.params">{{ cmd.params }}</span><br>
+							<span class="text-muted-bx">{{ cmd.desc }}</span>
+						</li>
+					</ul>
+				</template>
 				<div class="card-body">
 					<a href="https://github.com/blockexchange/blockexchange/blob/master/readme.md#chat-commands" target="_blank" rel="noopener" class="small">
 						Full command reference <i class="fa fa-up-right-from-square"></i>
