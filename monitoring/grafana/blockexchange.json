@@ -1790,7 +1790,7 @@
               ]
             }
           },
-          "description": "Jobs run on one instance at a time (cluster lock): last success is the max over the instances, runs are summed. Expected intervals: update-stats 30m, schema-cleanup 5m, update-screenshots 5m, luanti-media-sync 1h, git-media-sync 1h. Only instances with EXECUTE_JOBS=true run the cleanup, screenshot and media jobs.",
+          "description": "Jobs run on one instance at a time (cluster lock): last success is the max over the instances, runs are summed. Expected intervals: update-stats 30m, schema-cleanup 5m, update-previews 1m, luanti-media-sync 1h, git-media-sync 1h. Only instances with EXECUTE_JOBS=true run the cleanup, screenshot and media jobs.",
           "id": 24,
           "links": [],
           "title": "Job status",

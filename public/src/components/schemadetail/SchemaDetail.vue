@@ -11,6 +11,7 @@ import SchemaStar from "./SchemaStar.vue";
 import SchemaDownload from "./SchemaDownload.vue";
 import SchemaCollection from "./SchemaCollection.vue";
 import SchemaModDependencies from "./SchemaModDependencies.vue";
+import SchemaPreviews from "./SchemaPreviews.vue";
 import ModBadge from "../ModBadge.vue";
 import TagBadge from "../TagBadge.vue";
 import CopyUidButton from "../CopyUidButton.vue";
@@ -42,7 +43,7 @@ const emit = defineEmits<{
 
 const router = useRouter();
 
-const cache_counter = ref(Date.now());
+const previews = ref<InstanceType<typeof SchemaPreviews> | null>(null);
 const edit_mode = ref(false);
 const error_response = ref<SchemaUpdateError | null>(null);
 const screenshot_busy = ref(false);
@@ -135,7 +136,7 @@ async function update_screenshot() {
 	screenshot_busy.value = true;
 	try {
 		await schema_update_screenshot(schema.value.uid);
-		cache_counter.value = Date.now();
+		await previews.value?.reload();
 	} finally {
 		screenshot_busy.value = false;
 	}
@@ -259,9 +260,7 @@ async function delete_schema() {
 			<!-- main column -->
 			<div class="col-lg-8 d-flex flex-column gap-4">
 				<div class="card overflow-hidden">
-					<div class="text-center bx-preview">
-						<img :src="'/api/schema/' + schema.uid + '/screenshot?cachebust=' + cache_counter" class="img-fluid" :alt="'Preview of ' + schema.name">
-					</div>
+					<schema-previews ref="previews" :schema_uid="schema.uid" :schema_name="schema.name"/>
 				</div>
 
 				<section class="card" v-if="edit_mode || schema.description">

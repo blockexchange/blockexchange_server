@@ -297,9 +297,9 @@ func (api Api) UpdateSchemaInfo(w http.ResponseWriter, r *http.Request, ctx *Sec
 		}
 
 		// update screenshot
-		_, err := api.core.UpdatePreview(schema)
+		err := api.core.UpdatePreviews(schema)
 		if err != nil {
-			SendError(w, 500, fmt.Sprintf("UpdatePreview: %s", err))
+			SendError(w, 500, fmt.Sprintf("UpdatePreviews: %s", err))
 			return
 		}
 

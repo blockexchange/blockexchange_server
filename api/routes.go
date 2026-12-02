@@ -122,7 +122,7 @@ func (api *Api) SetupRoutes(r *mux.Router, cfg *types.Config) {
 	r.HandleFunc("/api/schema/{schema_uid}/screenshots", api.GetSchemaScreenshots)
 	r.HandleFunc("/api/schema/{schema_uid}/screenshots/{screenshot_uid}", api.GetScreenshotByID)
 	r.HandleFunc("/api/schema/{schema_uid}/screenshot/update", api.Secure(api.UpdateSchemaPreview)).Methods(http.MethodPost)
-	r.HandleFunc("/api/schema/{schema_uid}/screenshot", api.GetFirstSchemaScreenshot)
+	r.HandleFunc("/api/schema/{schema_uid}/screenshot", api.GetSchemaScreenshot)
 
 	r.HandleFunc("/api/search/schema", api.SearchSchema).Methods(http.MethodPost)
 	r.HandleFunc("/api/count/schema", api.CountSchema).Methods(http.MethodPost)

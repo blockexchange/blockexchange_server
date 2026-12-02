@@ -117,7 +117,7 @@ func (c *Core) PostImport(schema *types.Schema) (*types.Schema, error) {
 		return nil, fmt.Errorf("stats calc error: %v", err)
 	}
 
-	_, err = c.UpdatePreview(schema)
+	err = c.UpdatePreviews(schema)
 	if err != nil {
 		return nil, fmt.Errorf("preview update error: %v", err)
 	}

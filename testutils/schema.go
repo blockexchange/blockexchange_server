@@ -52,6 +52,9 @@ func CreateSchemaScreenshot(repo db.SchemaScreenshotRepository, t *testing.T, sc
 	}
 
 	screenshot.SchemaUID = schema.UID
-	assert.NoError(t, repo.Create(screenshot))
+	if screenshot.Kind == "" {
+		screenshot.Kind = types.DefaultSchemaScreenshotKind
+	}
+	assert.NoError(t, repo.Save(screenshot))
 	return screenshot
 }

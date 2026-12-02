@@ -110,3 +110,19 @@ func (r *SchemaRepository) GetTotalSize() (int64, error) {
 	var c int64
 	return c, r.g.Raw("select coalesce(sum(total_size), 0) as count from schema").Scan(&c).Error
 }
+
+// GetSchemasWithOutdatedPreview returns the complete schemas changed after their last preview render,
+// with an mtime before the given time (not changed recently), oldest first
+func (r *SchemaRepository) GetSchemasWithOutdatedPreview(mtime_before int64, limit int) ([]*types.Schema, error) {
+	return FindMulti[types.Schema](r.g.
+		Where("complete = true").
+		Where("mtime > preview_mtime").
+		Where("mtime < ?", mtime_before).
+		Order("mtime asc").
+		Limit(limit))
+}
+
+// SetPreviewMtime stores the schema mtime the previews were rendered from
+func (r *SchemaRepository) SetPreviewMtime(uid string, mtime int64) error {
+	return r.g.Exec("update schema set preview_mtime = ? where uid = ?", mtime, uid).Error
+}

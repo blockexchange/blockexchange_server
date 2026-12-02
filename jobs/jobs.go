@@ -21,7 +21,7 @@ func Start(repos *db.Repositories, api *api.Api) {
 	if cfg.ExecuteJobs {
 		// start jobs
 		go cleanupSchemas(repos.SchemaRepo, repos.PGLock)
-		go updateScreenshots(c, api.SchemaSearchRepo, repos.PGLock)
+		go updatePreviews(c, repos.PGLock)
 		go syncLuantiMedia(c, repos.PGLock)
 		go syncGitMedia(c, repos.PGLock)
 		go ircDigest(api.SchemaSearchRepo, repos.PGLock)
@@ -76,37 +76,11 @@ func cleanupSchemas(schemarepo *db.SchemaRepository, pgl *pglock.Client) {
 	})
 }
 
-func updateScreenshots(c *core.Core, sr *db.SchemaSearchRepository, pgl *pglock.Client) {
-	from := time.Now().Add(-10 * time.Minute).UnixMilli()
-
-	runLocked(pgl, "update-screenshots", 5*time.Minute, func() error {
-		logrus.Trace("updating schema previews")
-		complete := true
-		list, err := sr.Search(&types.SchemaSearchRequest{
-			FromMtime: &from,
-			Complete:  &complete,
-		})
-		if err != nil {
-			return fmt.Errorf("schema search: %w", err)
-		}
-
-		for _, r := range list {
-			logrus.WithFields(logrus.Fields{
-				"uid":   r.Schema.UID,
-				"mtime": r.Schema.Mtime,
-			}).Debug("Updating schema screenshot")
-			_, err = c.UpdatePreview(r.Schema)
-			if err != nil {
-				logrus.Errorf("schema preview update error: '%s', %v", r.Schema.UID, err)
-				continue
-			}
-
-			// shift mtime window to max mtime from result
-			if r.Schema.Mtime > from {
-				from = r.Schema.Mtime
-			}
-		}
-		return nil
+// re-renders the previews of the changed schemas (and the missing kinds of the existing schemas after an upgrade),
+// a schema is rendered once it hasn't changed for 2 minutes
+func updatePreviews(c *core.Core, pgl *pglock.Client) {
+	runLocked(pgl, "update-previews", time.Minute, func() error {
+		return c.UpdateOutdatedPreviews(10, 2*time.Minute)
 	})
 }
 

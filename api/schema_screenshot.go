@@ -1,6 +1,7 @@
 package api
 
 import (
+	"blockexchange/types"
 	"bytes"
 	"fmt"
 	"image/png"
@@ -13,53 +14,51 @@ import (
 	"github.com/nfnt/resize"
 )
 
-func getScreenshotPrefix(schema_uid string) string {
-	return fmt.Sprintf("screenshot_%s_", schema_uid)
-}
-
-func createScreenshotKey(schema_uid string, height int, width int) string {
-	return fmt.Sprintf("%s%d_%d", getScreenshotPrefix(schema_uid), height, width)
-}
-
+// lists the previews of the schema (without image data) in display order, the first one is the default
 func (api Api) GetSchemaScreenshots(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	schema_uid := vars["schema_uid"]
 
 	screenshots, err := api.SchemaScreenshotRepo.GetAllBySchemaUID(schema_uid)
-	if SendIfError(w, err) {
-		return
-	}
-	for _, s := range screenshots {
-		s.Data = nil
-	}
-
-	Send(w, screenshots, nil)
+	Send(w, screenshots, err)
 }
 
+// a re-render creates a new uid: the image of an uid never changes
 func (api Api) GetScreenshotByID(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
-	screenshot_uid := vars["screenshot_uid"]
-	screenshot, err := api.SchemaScreenshotRepo.GetByUID(screenshot_uid)
+	screenshot, err := api.SchemaScreenshotRepo.GetByUID(vars["screenshot_uid"])
 	if SendIfError(w, err) {
 		return
 	}
-	if screenshot == nil {
+	if screenshot == nil || screenshot.SchemaUID != vars["schema_uid"] {
 		SendError(w, 404, "no screenshot found")
 		return
 	}
 	w.Header().Set("Content-Type", screenshot.Type)
-	w.Header().Set("Cache-Control", "max-age=345600")
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	w.WriteHeader(200)
 	w.Write(screenshot.Data)
 }
 
+// resized previews, keyed by screenshot uid (a re-render invalidates them)
 var screenshot_cache = expirable.NewLRU[string, []byte](1000, nil, time.Hour*1)
 
-func (api Api) GetFirstSchemaScreenshot(w http.ResponseWriter, r *http.Request) {
+// returns the preview of the given kind (query param "kind", default: types.DefaultSchemaScreenshotKind),
+// optionally resized to fit into "width" x "height"
+func (api Api) GetSchemaScreenshot(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	schema_uid := vars["schema_uid"]
 
-	screenshot, err := api.SchemaScreenshotRepo.GetLatestBySchemaUID(schema_uid)
+	kind := types.DefaultSchemaScreenshotKind
+	if r.URL.Query().Get("kind") != "" {
+		kind = types.SchemaScreenshotKind(r.URL.Query().Get("kind"))
+		if !kind.IsValid() {
+			SendError(w, 400, fmt.Sprintf("invalid kind: '%s'", kind))
+			return
+		}
+	}
+
+	screenshot, err := api.SchemaScreenshotRepo.GetBySchemaUIDAndKind(schema_uid, kind)
 	if SendIfError(w, err) {
 		return
 	}
@@ -71,62 +70,51 @@ func (api Api) GetFirstSchemaScreenshot(w http.ResponseWriter, r *http.Request) 
 	if r.URL.Query().Get("height") != "" {
 		height, err := strconv.Atoi(r.URL.Query().Get("height"))
 		if err != nil || height < 0 || height > 2048 {
-			SendError(w, 500, err.Error())
+			SendError(w, 400, "invalid height")
 			return
 		}
 
 		width, err := strconv.Atoi(r.URL.Query().Get("width"))
 		if err != nil || width < 0 || width > 2048 {
-			SendError(w, 500, err.Error())
+			SendError(w, 400, "invalid width")
 			return
 		}
 
-		cache_key := createScreenshotKey(schema_uid, height, width)
-
+		cache_key := fmt.Sprintf("%s_%d_%d", screenshot.UID, height, width)
 		data, ok := screenshot_cache.Get(cache_key)
+		if !ok || data == nil {
+			img, err := png.Decode(bytes.NewReader(screenshot.Data))
+			if SendIfError(w, err) {
+				return
+			}
 
-		if ok && data != nil && r.URL.Query().Get("cache") != "false" {
-			// cached data
-			w.Header().Set("Cache-Control", "max-age=1800") // 30 minutes clientside cache
-			w.Header().Set("Content-Type", "image/png")
-			w.Write(data)
-			return
+			oldWidth := img.Bounds().Max.X
+			oldHeight := img.Bounds().Max.Y
+			ratio := min(float64(width)/float64(oldWidth), float64(height)/float64(oldHeight))
+			newImage := resize.Resize(uint(float64(oldWidth)*ratio), uint(float64(oldHeight)*ratio), img, resize.Bilinear)
+
+			buf := bytes.NewBuffer([]byte{})
+			err = png.Encode(buf, newImage)
+			if SendIfError(w, err) {
+				return
+			}
+			data = buf.Bytes()
+			screenshot_cache.Add(cache_key, data)
 		}
 
-		img, err := png.Decode(bytes.NewReader(screenshot.Data))
-		if SendIfError(w, err) {
-			return
-		}
-
-		oldWidth := img.Bounds().Max.X
-		oldHeight := img.Bounds().Max.Y
-		ratio := min(float64(width)/float64(oldWidth), float64(height)/float64(oldHeight))
-		height = int(float64(oldHeight) * ratio)
-		width = int(float64(oldWidth) * ratio)
-
-		newImage := resize.Resize(uint(width), uint(height), img, resize.Bilinear)
-
-		buf := bytes.NewBuffer([]byte{})
-		err = png.Encode(buf, newImage)
-		if SendIfError(w, err) {
-			return
-		}
-
-		// cache result
-		screenshot_cache.Add(cache_key, buf.Bytes())
-
+		w.Header().Set("Cache-Control", "max-age=1800") // 30 minutes clientside cache
 		w.Header().Set("Content-Type", "image/png")
-		//w.Header().Set("Cache-Control", "max-age=345600")
-		w.Write(buf.Bytes())
+		w.Write(data)
 		return
 	}
 
 	w.Header().Set("Content-Type", screenshot.Type)
-	//w.Header().Set("Cache-Control", "max-age=345600")
+	w.Header().Set("Cache-Control", "max-age=1800")
 	w.WriteHeader(200)
 	w.Write(screenshot.Data)
 }
 
+// renders all previews of the schema again
 func (api Api) UpdateSchemaPreview(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
 	vars := mux.Vars(r)
 	schema_uid := vars["schema_uid"]
@@ -136,7 +124,6 @@ func (api Api) UpdateSchemaPreview(w http.ResponseWriter, r *http.Request, ctx *
 		return
 	}
 
-	// update screenshot
-	_, err := api.core.UpdatePreview(schema)
+	err := api.core.UpdatePreviews(schema)
 	Send(w, true, err)
 }

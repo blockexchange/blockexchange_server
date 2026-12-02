@@ -1,5 +1,5 @@
 import { fetch_json, fetch_json_checked } from "./util";
-import type { ErrorResponse, Schema, SchemaSearchRequest, SchemaSearchResponse, SchemaUpdateError, SchemaViewCamera } from "./types";
+import type { ErrorResponse, Schema, SchemaScreenshot, SchemaSearchRequest, SchemaSearchResponse, SchemaUpdateError, SchemaViewCamera } from "./types";
 
 export const schema_search = (search: SchemaSearchRequest) => fetch_json<SchemaSearchResponse[]>(`/api/search/schema`, {
 	method: "POST",
@@ -20,6 +20,11 @@ export const schema_set_tags = (schema_uid: string, tags: string[]) => fetch_jso
 	method: "POST",
 	body: JSON.stringify(tags)
 });
+
+// previews in display order, the first one is the default
+export const get_schema_screenshots = (schema_uid: string) => fetch_json<SchemaScreenshot[]>(`/api/schema/${schema_uid}/screenshots`);
+
+export const schema_screenshot_url = (s: SchemaScreenshot) => `/api/schema/${s.schema_uid}/screenshots/${s.uid}`;
 
 export const schema_update_screenshot = (schema_uid: string) => fetch_json<unknown>(`/api/schema/${schema_uid}/screenshot/update`, {
 	method: "POST"

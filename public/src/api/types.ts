@@ -112,7 +112,6 @@ export interface RegisterResponse {
 
 export interface Schema {
 	uid: string;
-	type: number;
 	created: number;
 	mtime: number;
 	user_uid: string;
@@ -148,6 +147,18 @@ export interface SchemaViewCamera {
 	target: Vector3;
 }
 
+export type SchemaScreenshotKind = "iso_0" | "iso_90" | "iso_180" | "iso_270" | "map";
+
+// preview image metadata, the image is served at /api/schema/{schema_uid}/screenshots/{uid}
+export interface SchemaScreenshot {
+	uid: string;
+	schema_uid: string;
+	kind: SchemaScreenshotKind;
+	created: number;
+	type: string;
+	title: string;
+}
+
 export interface SchemaUpdateError {
 	name_taken: boolean;
 	name_invalid: boolean;
@@ -155,7 +166,6 @@ export interface SchemaUpdateError {
 
 export interface SchemaSearchRequest {
 	user_uid?: string | null;
-	type?: number | null;
 	schema_uid?: string | null;
 	tag_uid?: string | null;
 	tag_name?: string | null;
