@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import BreadCrumb from "../Breadcrumb.vue";
 import LoadingBlock from "../LoadingBlock.vue";
@@ -80,6 +81,61 @@ const view_error = ref("");
 // 2 decimals are plenty for node coordinates
 const round = (v: number) => Math.round(v * 100) / 100;
 
+// current camera of the viewer with rounded coordinates, null if not ready
+const rounded_camera = (): SchemaViewCamera | null => {
+	const camera = viewer.value?.get_camera();
+	if (!camera) {
+		return null;
+	}
+	return {
+		position: { x: round(camera.position.x), y: round(camera.position.y), z: round(camera.position.z) },
+		target: { x: round(camera.target.x), y: round(camera.target.y), z: round(camera.target.z) }
+	};
+};
+
+// start camera from the url (?pos=x,y,z&target=x,y,z), null if missing or invalid
+const route = useRoute();
+const router = useRouter();
+
+const parse_vec = (v: unknown) => {
+	if (typeof v != "string") {
+		return null;
+	}
+	const parts = v.split(",").map(Number);
+	if (parts.length != 3 || !parts.every(Number.isFinite)) {
+		return null;
+	}
+	return { x: parts[0]!, y: parts[1]!, z: parts[2]! };
+};
+
+const url_camera = ((): SchemaViewCamera | null => {
+	const position = parse_vec(route.query.pos);
+	const target = parse_vec(route.query.target);
+	return position && target ? { position, target } : null;
+})();
+
+const link_copied = ref(false);
+let link_copied_timer: ReturnType<typeof setTimeout> | undefined;
+
+// puts the current camera into the url (to bookmark it) and copies the url to the clipboard
+const copy_link = async () => {
+	const camera = rounded_camera();
+	if (!camera) {
+		return;
+	}
+	const vec = (v: { x: number; y: number; z: number }) => `${v.x},${v.y},${v.z}`;
+	await router.replace({ query: { ...route.query, pos: vec(camera.position), target: vec(camera.target) } });
+	try {
+		await navigator.clipboard.writeText(window.location.href);
+		link_copied.value = true;
+		clearTimeout(link_copied_timer);
+		link_copied_timer = setTimeout(() => link_copied.value = false, 2000);
+	} catch (e) {
+		// the link is still in the address bar
+		console.error("copying the link failed", e);
+	}
+};
+
 const run_view_update = async (fn: () => Promise<void>) => {
 	if (view_busy.value) {
 		return;
@@ -98,14 +154,10 @@ const run_view_update = async (fn: () => Promise<void>) => {
 };
 
 const set_start_view = (schema: Schema) => run_view_update(async () => {
-	const camera = viewer.value?.get_camera();
-	if (!camera) {
+	const rounded = rounded_camera();
+	if (!rounded) {
 		throw new Error("viewer not ready");
 	}
-	const rounded: SchemaViewCamera = {
-		position: { x: round(camera.position.x), y: round(camera.position.y), z: round(camera.position.z) },
-		target: { x: round(camera.target.x), y: round(camera.target.y), z: round(camera.target.z) }
-	};
 	schema.view_camera = await schema_set_view_camera(schema.uid, rounded);
 });
 
@@ -158,6 +210,11 @@ const fetch_data = () => ({
 							Reset start view
 						</button>
 					</template>
+					<button type="button" class="btn btn-outline-primary" @click="copy_link"
+						title="Copy a link to the current position and view direction">
+						<i class="fa" :class="link_copied ? 'fa-check' : 'fa-link'"></i>
+						{{ link_copied ? "Copied" : "Copy link" }}
+					</button>
 					<button type="button" class="btn btn-outline-primary" :disabled="!!exporting" @click="export_png"
 						title="Download the current view as PNG image">
 						<i class="fa" :class="exporting == 'PNG' ? 'fa-spinner fa-spin' : 'fa-image'"></i>
@@ -183,13 +240,14 @@ const fetch_data = () => ({
 				Start view {{ data.search_result.schema.view_camera ? "saved" : "reset" }}, it is used the next time the 3D view is opened.
 			</div>
 			<div class="card overflow-hidden">
-				<schema-viewer ref="viewer" :schema="data.search_result.schema"
+				<schema-viewer ref="viewer" :schema="data.search_result.schema" :camera="url_camera"
 					@media="add_media" @unknown_node="add_unknown_node" @missing_media="add_missing_media"/>
 			</div>
 			<p class="small text-muted-bx mt-2 mb-0">
 				Click into the view to look around: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move,
 				<kbd>Space</kbd> / <kbd>Shift</kbd> up and down, <kbd>E</kbd> faster, <kbd>Esc</kbd> releases the mouse.
 				Nodes without a known definition are shown as unknown blocks.
+				<b>Copy link</b> copies a link that opens the view at the current position.
 				<template v-if="allow_edit(data.search_result.schema)">
 					<b>Set start view</b> saves the current camera position and view direction as the start view for everyone.
 				</template>

@@ -7,6 +7,8 @@ import type { Schema } from "../../api/types";
 
 const props = defineProps<{
 	schema: Schema;
+	// start camera, overrides the saved view of the schematic (only read on mount)
+	camera?: ViewerCamera | null;
 }>();
 
 // media: every media file name the viewer requests (may repeat)
@@ -23,7 +25,7 @@ let viewer: Viewer | null = null;
 let current_camera: ViewerCamera | null = null;
 
 // the viewer releases its resources once the element is removed from the document
-// it starts at the saved view of the schematic, if any (only read on mount)
+// it starts at the given camera or the saved view of the schematic, if any (only read on mount)
 onMounted(() => {
 	viewer = createView(container.value!, {
 		...create_schema_viewer_options(props.schema, {
@@ -31,7 +33,7 @@ onMounted(() => {
 			missing_media: filename => emit("missing_media", filename),
 			unknown_node: name => emit("unknown_node", name)
 		}),
-		camera: props.schema.view_camera ?? undefined,
+		camera: props.camera ?? props.schema.view_camera ?? undefined,
 		events: {
 			camera: camera => current_camera = camera
 		}
