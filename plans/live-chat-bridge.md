@@ -6,7 +6,8 @@ Several Luanti servers can link a region to the same schematic with `/bx_sync`, 
 - **presence**: each server reports where its players are, relative to the schematic origin. Other servers show them as translucent "ghost" entities with a nametag.
 
 Decisions made:
-- **Region chat.** Normal chat from a player inside a synced region is relayed, and local chat still works. Remote messages go to players inside the region. `/bx_chat` also works from anywhere.
+- **Chat is opt-in per Luanti server.** The chat bridge stays off until the server admin sets `blockexchange.live_chat = true` in `minetest.conf`. Presence (ghosts) does not depend on it and stays on by default. A server with chat off never sends its players' chat and never shows remote chat; the other servers see nothing from it.
+- **Region chat.** When chat is enabled, normal chat from a player inside a synced region is relayed, and local chat still works. Remote messages go to players inside the region. `/bx_chat` also works from anywhere.
 - **Any logged-in user** may join. This can be narrowed to edit access once `plans/schematic-sharing.md` lands.
 - **Ghost entity** is the presence visual built now. The other visuals are proposals (last section).
 
@@ -39,6 +40,7 @@ Request:
   "messages": [{"name":"alice","text":"hi"}] }
 ```
 - `chat_since` is null on the first request. The response then carries only the latest `chat_id`, with no backlog.
+- A mod with chat disabled leaves out `chat_since` and `messages` altogether. The server then returns no `messages` and no `chat_id`, and new chat does not end its wait early (step 4); only presence changes do.
 
 Response:
 ```json
@@ -56,7 +58,7 @@ Steps:
    - coordinates must lie within the schematic size plus a 32-node margin, otherwise they are dropped.
 2. Upsert the presence, delete the `left` entries and insert the messages. Messages carry `user_uid` from the claims, so the account is logged and shown.
 3. Notify `bx_schema_live` if anything changed: new messages, joins or leaves, or a position change.
-4. If new chat exists after `chat_since`, or `wait` is 0, respond right away. Otherwise subscribe before reading, then wait up to `min(wait, MaxSchemaLiveWait = 10s)` for a notify, with a short debounce of 250ms. This is the same shape as `GetSchemaMtimes` in `api/schema.go:64-140`.
+4. If new chat exists after `chat_since` (only when the request carries `chat_since`), or `wait` is 0, respond right away. Otherwise subscribe before reading, then wait up to `min(wait, MaxSchemaLiveWait = 10s)` for a notify, with a short debounce of 250ms. This is the same shape as `GetSchemaMtimes` in `api/schema.go:64-140`.
    - The waiters are capped like `MaxSchemaMtimesWaiters`.
    - When the cap is hit, the handler responds immediately and the mod falls back to a 2s poll.
 5. Presence in the response means rows `updated` within the last 15s.
@@ -70,6 +72,7 @@ Steps:
   - instance A posts a message and instance B receives it with the username filled in;
   - A does not get its own message or its own presence back;
   - the first request returns only `chat_id`;
+  - a request without `chat_since` gets no messages and no `chat_id`, and a chat post does not wake it early;
   - a waiting request is woken by a post. Call `Notify` directly if LISTEN isn't available in the test.
   - input that is too long or out of bounds is rejected or dropped;
   - a missing token gives 401.
@@ -90,9 +93,10 @@ Steps:
     - On older servers it is disabled and logs once.
   - **Token:** the token of `entry.playername`, read from `player_settings`. If that is missing, the token of any player inside the region who has one. If there is still none, the entry stays inactive and the HUD says so.
   - **Positions:** relative to `entry.pos1`. Reported players are the players inside the entry. When remote players are visible, a player who moved (more than 0.3 nodes, or a turn) cuts the in-flight long poll short by issuing the next request without wait as soon as the current one returns. Movement is sent at most once per second.
-  - **Incoming messages** go to every local player inside the entry: `core.chat_send_player(name, core.colorize("#8cf", "[bx] <" .. playername .. "@" .. server_name .. "> ") .. text)`. The account username is written to the log.
+  - **Chat toggle:** `blockexchange.sync.live.chat_enabled` is read once at load from `core.settings:get_bool("blockexchange.live_chat", false)`. When it is false, requests carry no `chat_since` or `messages` and incoming messages are ignored.
+  - **Incoming messages** (chat enabled only) go to every local player inside the entry: `core.chat_send_player(name, core.colorize("#8cf", "[bx] <" .. playername .. "@" .. server_name .. "> ") .. text)`. The account username is written to the log.
   - **Incoming presence** goes to `blockexchange.sync.ghosts.update(entry, players)`.
-- **Chat hook** (in `sync/live.lua`): `core.register_on_chat_message(name, msg)`.
+- **Chat hook** (in `sync/live.lua`): `core.register_on_chat_message(name, msg)`, registered only when `blockexchange.live_chat` is true.
   - If the player is inside an active entry, the message is queued for that entry with `core.strip_colors` applied and truncated to 256 characters.
   - The hook returns `false`, so normal local chat is unchanged.
   - Messages starting with `/` are skipped.
@@ -100,7 +104,9 @@ Steps:
 - **`commands/chat.lua`**: `/bx_chat [<sync id>] <message>`, privilege `interact`.
   - It sends to the entry at the player's position. With an id as the first word it uses that entry, and with no position match and exactly one entry it uses that one.
   - It works from anywhere: it activates the entry for one request if needed.
-  - `/bx_chat` with no arguments lists the remote players per entry. Load it in the online block of `init.lua`.
+  - `/bx_chat` with no arguments lists the remote players per entry. This is presence, so it works with chat disabled too.
+  - With chat disabled, sending a message is refused with "Chat bridge is disabled on this server (set blockexchange.live_chat = true in minetest.conf)".
+  - Load it in the online block of `init.lua`.
 - **`sync/ghosts.lua`**: entity `blockexchange:ghost`.
   - Entity properties:
     - `static_save = false`, `physical = false`, `pointable = false`;
@@ -113,14 +119,19 @@ Steps:
   - Walk animation when moving, using `set_animation` frames from `player_api` if present.
   - Add `player_api` to `optional_depends` in `mod.conf`.
 - **HUD** (`hud.lua:18-44`): the region line shows `· N online elsewhere` when the entry has remote presence.
-- **Settings** (`settingtypes.txt`): `blockexchange.live` (bool, default true) and `blockexchange.server_name` (string).
+- **Settings** (`settingtypes.txt`):
+  - `blockexchange.live` (bool, default true): presence and the bridge loop as a whole. When false, nothing in this plan runs.
+  - `blockexchange.live_chat` (bool, default **false**): the chat bridge. It only has an effect when `blockexchange.live` is true.
+  - `blockexchange.server_name` (string).
+- **Docs:** mention `blockexchange.live_chat` in the mod README settings section, noting that chat goes through the blockexchange server and is logged with the account name there.
 
 ### Tests (mtt)
 - `mtt/sync_live_spec.lua`:
   - Create a schematic and a sync entry. Call `blockexchange.api.live` directly with a second fake instance id to post a message and presence.
   - Run the bridge for a fakelib player inside the region and assert the chat line is delivered and a ghost entity exists at the right absolute position.
   - Post `left`, then assert the ghost is removed.
-  - Assert local chat is queued and visible to the fake second instance.
+  - Assert local chat is queued and visible to the fake second instance. The mtt `minetest.conf` sets `blockexchange.live_chat = true` for this.
+  - With `blockexchange.sync.live.chat_enabled` forced to false: local chat is not queued, a remote message is not delivered, the ghost still appears, and `/bx_chat <msg>` is refused.
 - Register the spec at the end of `init.lua` with the other specs.
 
 ## Proposals for showing remote players (only #1 is built now)
@@ -135,7 +146,8 @@ Steps:
 - Server: `go test ./db/... ./api/...` with the test DB from `test-env.sh`, then `go vet ./...`.
 - Mod: `luacheck .`, then `docker compose up -d --wait postgres bx && docker compose up --no-deps --exit-code-from mtt mtt`, built against the local server image with the new endpoint.
 - Manual:
-  - Run the server locally, start two Luanti worlds pointed at it, and `/bx_sync` the same schematic in both.
+  - Run the server locally, start two Luanti worlds pointed at it with `blockexchange.live_chat = true`, and `/bx_sync` the same schematic in both.
   - Walk into the region in both worlds and chat. The message should show up on the other side with `[bx] <name@server>`.
   - Each side should see a ghost that follows the other player.
+  - Set `blockexchange.live_chat = false` in one world and restart it. Its chat should no longer reach the other side or show remote chat there, while ghosts still work both ways.
   - Walking out should remove the ghost within a few seconds and stop requests (the server logs show no more `/live` calls).
