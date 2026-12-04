@@ -175,6 +175,7 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 		"license",
 		"stars",
 		"view_camera",
+		"view_sky",
 		"(select u.name from public.user u where u.uid = user_uid)",
 		"(select c.name from collection c where c.uid = collection_uid)",
 		"array(select sm.mod_name from schemamod sm where sm.schema_uid = uid)::text[]",
@@ -197,7 +198,7 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 			Tags:   []string{},
 			Mods:   []string{},
 		}
-		var view_camera []byte // jsonb, nil if null
+		var view_camera, view_sky []byte // jsonb, nil if null
 		err = rows.Scan(
 			&e.Schema.UID,
 			&e.Schema.Created,
@@ -217,6 +218,7 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 			&e.Schema.License,
 			&e.Schema.Stars,
 			&view_camera,
+			&view_sky,
 			&e.Username,
 			&e.CollectionName,
 			pq.Array(&e.Mods),
@@ -233,6 +235,14 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 			err = json.Unmarshal(view_camera, e.Schema.ViewCamera)
 			if err != nil {
 				return nil, fmt.Errorf("invalid view_camera of schema %s: %w", e.Schema.UID, err)
+			}
+		}
+
+		if view_sky != nil {
+			e.Schema.ViewSky = &types.SchemaViewSky{}
+			err = json.Unmarshal(view_sky, e.Schema.ViewSky)
+			if err != nil {
+				return nil, fmt.Errorf("invalid view_sky of schema %s: %w", e.Schema.UID, err)
 			}
 		}
 

@@ -1,5 +1,5 @@
 import { fetch_json, fetch_json_checked } from "./util";
-import type { ErrorResponse, Schema, SchemaScreenshot, SchemaSearchRequest, SchemaSearchResponse, SchemaUpdateError, SchemaViewCamera } from "./types";
+import type { ErrorResponse, Schema, SchemaScreenshot, SchemaSearchRequest, SchemaSearchResponse, SchemaUpdateError, SchemaViewCamera, SchemaViewSky } from "./types";
 
 export const schema_search = (search: SchemaSearchRequest) => fetch_json<SchemaSearchResponse[]>(`/api/search/schema`, {
 	method: "POST",
@@ -48,6 +48,16 @@ export const schema_set_view_camera = (schema_uid: string, camera: SchemaViewCam
 });
 
 export const schema_reset_view_camera = (schema_uid: string) => fetch_json_checked<boolean, ErrorResponse>(`/api/schema/${schema_uid}/view_camera`, {
+	method: "DELETE"
+});
+
+// returns the stored sky, null for the regular sky
+export const schema_set_view_sky = (schema_uid: string, sky: SchemaViewSky) => fetch_json_checked<SchemaViewSky | null, ErrorResponse>(`/api/schema/${schema_uid}/view_sky`, {
+	method: "PUT",
+	body: JSON.stringify(sky)
+});
+
+export const schema_reset_view_sky = (schema_uid: string) => fetch_json_checked<boolean, ErrorResponse>(`/api/schema/${schema_uid}/view_sky`, {
 	method: "DELETE"
 });
 

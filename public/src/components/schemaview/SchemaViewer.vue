@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue';
-import { createView, type Viewer, type ViewerCamera } from "@buckaroobanzay/luanti-viewer";
+import { createView, type SkyParameters, type Viewer, type ViewerCamera } from "@buckaroobanzay/luanti-viewer";
 
 import { create_schema_viewer_options, get_schema_bounds } from "../../service/schema_viewer";
 import type { Schema } from "../../api/types";
@@ -25,7 +25,7 @@ let viewer: Viewer | null = null;
 let current_camera: ViewerCamera | null = null;
 
 // the viewer releases its resources once the element is removed from the document
-// it starts at the given camera or the saved view of the schematic, if any (only read on mount)
+// it starts at the given camera or the saved view of the schematic, if any, with the saved sky (only read on mount)
 onMounted(() => {
 	viewer = createView(container.value!, {
 		...create_schema_viewer_options(props.schema, {
@@ -34,6 +34,7 @@ onMounted(() => {
 			unknown_node: name => emit("unknown_node", name)
 		}),
 		camera: props.camera ?? props.schema.view_camera ?? undefined,
+		sky: props.schema.view_sky,
 		events: {
 			camera: camera => current_camera = camera
 		}
@@ -60,7 +61,10 @@ const export_png = async (): Promise<Blob> => {
 	return viewer.screenshot();
 };
 
-defineExpose({ export_gltf, export_png, get_camera });
+// changes the sky of the running view (e.g. a preview), null for the regular sky
+const set_sky = (sky: SkyParameters | null) => viewer?.setSky(sky);
+
+defineExpose({ export_gltf, export_png, get_camera, set_sky });
 </script>
 
 <template>

@@ -72,6 +72,19 @@ func (r *SchemaRepository) UpdateViewCamera(uid string, camera *types.SchemaView
 	return r.g.Model(&types.Schema{}).Where("uid = ?", uid).Update("view_camera", value).Error
 }
 
+// sets the sky of the 3d viewer, nil clears it (regular sky), leaves the mtime as is
+func (r *SchemaRepository) UpdateViewSky(uid string, sky *types.SchemaViewSky) error {
+	var value any // sql null
+	if sky != nil {
+		data, err := json.Marshal(sky)
+		if err != nil {
+			return err
+		}
+		value = string(data)
+	}
+	return r.g.Model(&types.Schema{}).Where("uid = ?", uid).Update("view_sky", value).Error
+}
+
 func (r *SchemaRepository) IncrementViews(uid string) error {
 	return r.g.Exec("update schema set views = views + 1 where uid = ?", uid).Error
 }

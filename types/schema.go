@@ -34,6 +34,8 @@ type Schema struct {
 	Stars            int     `json:"stars" gorm:"column:stars"`
 	// start view of the 3d viewer, nil: viewer default
 	ViewCamera *SchemaViewCamera `json:"view_camera" gorm:"column:view_camera;serializer:json"`
+	// sky of the 3d viewer, nil: regular sky (follows the time of day)
+	ViewSky *SchemaViewSky `json:"view_sky" gorm:"column:view_sky;serializer:json"`
 }
 
 type Vector3 struct {
@@ -46,6 +48,16 @@ type Vector3 struct {
 type SchemaViewCamera struct {
 	Position Vector3 `json:"position"`
 	Target   Vector3 `json:"target"`
+}
+
+// sky of the 3d viewer in the format of player:set_sky (same shape as the SkyParameters of the luanti-viewer)
+type SchemaViewSky struct {
+	// "regular", "plain" or "skybox"
+	Type string `json:"type"`
+	// "#rrggbb", sky color of "plain", fog color of "skybox"
+	BaseColor string `json:"base_color,omitempty"`
+	// six texture strings for "skybox": Y+, Y-, X+, X-, Z-, Z+
+	Textures []string `json:"textures,omitempty"`
 }
 
 // checks that the position (node coordinates relative to the schema origin) is a finite value

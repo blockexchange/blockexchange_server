@@ -132,6 +132,8 @@ export interface Schema {
 	stars: number;
 	// start view of the 3d viewer, null: viewer default
 	view_camera: SchemaViewCamera | null;
+	// sky of the 3d viewer, null: regular sky (follows the time of day)
+	view_sky: SchemaViewSky | null;
 }
 
 export interface Vector3 {
@@ -145,6 +147,17 @@ export interface Vector3 {
 export interface SchemaViewCamera {
 	position: Vector3;
 	target: Vector3;
+}
+
+export type SchemaViewSkyType = "regular" | "plain" | "skybox";
+
+// sky of the 3d viewer in the format of player:set_sky (same shape as the SkyParameters of the luanti-viewer)
+export interface SchemaViewSky {
+	type: SchemaViewSkyType;
+	// "#rrggbb", sky color of "plain", fog color of "skybox"
+	base_color?: string;
+	// six texture strings for "skybox": Y+ (top), Y- (bottom), X+ (east), X- (west), Z- (south), Z+ (north)
+	textures?: string[];
 }
 
 export type SchemaScreenshotKind = "iso_0" | "iso_90" | "iso_180" | "iso_270" | "map";

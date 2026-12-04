@@ -8,11 +8,12 @@ import EmptyState from "../EmptyState.vue";
 import SchemaViewer from "../schemaview/SchemaViewer.vue";
 import SchemaMediaLicenses from "../schemaview/SchemaMediaLicenses.vue";
 import SchemaMissingMedia from "../schemaview/SchemaMissingMedia.vue";
+import SchemaSkyEditor from "../schemaview/SchemaSkyEditor.vue";
 import { START, USERS, USER_DETAIL, SCHEMA_DETAIL, SCHEMA_VIEW_3D } from "../../util/breadcrumbs";
 
 import { schema_search, schema_set_view_camera, schema_reset_view_camera } from "../../api/schema";
 import { has_permission, get_user_uid } from "../../service/login";
-import type { ErrorResponse, Schema, SchemaViewCamera } from "../../api/types";
+import type { ErrorResponse, Schema, SchemaViewCamera, SchemaViewSky } from "../../api/types";
 
 const props = defineProps<{
 	username: string;
@@ -166,6 +167,11 @@ const reset_start_view = (schema: Schema) => run_view_update(async () => {
 	schema.view_camera = null;
 });
 
+// sky editor (owner / admin), its changes are previewed in the viewer
+const sky_editor_open = ref(false);
+const preview_sky = (sky: SchemaViewSky | null) => viewer.value?.set_sky(sky);
+const sky_saved = (schema: Schema, sky: SchemaViewSky | null) => schema.view_sky = sky;
+
 const fetch_search_result = async () => {
 	const r = await schema_search({
 		schema_name: props.name,
@@ -209,6 +215,12 @@ const fetch_data = () => ({
 							<i class="fa fa-rotate-left"></i>
 							Reset start view
 						</button>
+						<button type="button" class="btn btn-outline-success" :class="{ active: sky_editor_open }"
+							:aria-pressed="sky_editor_open" @click="sky_editor_open = !sky_editor_open"
+							title="Change the sky of the 3D view: a plain color or a skybox">
+							<i class="fa fa-cloud-sun"></i>
+							Sky
+						</button>
 					</template>
 					<button type="button" class="btn btn-outline-primary" @click="copy_link"
 						title="Copy a link to the current position and view direction">
@@ -243,6 +255,9 @@ const fetch_data = () => ({
 				<schema-viewer ref="viewer" :schema="data.search_result.schema" :camera="url_camera"
 					@media="add_media" @unknown_node="add_unknown_node" @missing_media="add_missing_media"/>
 			</div>
+			<schema-sky-editor class="mt-3" v-if="sky_editor_open && allow_edit(data.search_result.schema)"
+				:schema="data.search_result.schema" @preview="preview_sky"
+				@saved="sky => sky_saved(data.search_result.schema, sky)"/>
 			<p class="small text-muted-bx mt-2 mb-0">
 				Click into the view to look around: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move,
 				<kbd>Space</kbd> / <kbd>Shift</kbd> up and down, <kbd>E</kbd> faster, <kbd>Esc</kbd> releases the mouse.
@@ -250,6 +265,7 @@ const fetch_data = () => ({
 				<b>Copy link</b> copies a link that opens the view at the current position.
 				<template v-if="allow_edit(data.search_result.schema)">
 					<b>Set start view</b> saves the current camera position and view direction as the start view for everyone.
+					<b>Sky</b> changes the sky (a plain color or a skybox from the media files) for everyone.
 				</template>
 			</p>
 			<schema-media-licenses class="mt-3" :names="used_media"/>

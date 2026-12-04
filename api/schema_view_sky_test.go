@@ -1,0 +1,121 @@
+package api_test
+
+import (
+	"blockexchange/core"
+	"blockexchange/testutils"
+	"blockexchange/types"
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gorilla/mux"
+	"github.com/stretchr/testify/assert"
+)
+
+func TestSchemaViewSky(t *testing.T) {
+	api := NewTestApi(t)
+	user := testutils.CreateUser(api.UserRepo, t, nil)
+	other := testutils.CreateUser(api.UserRepo, t, nil)
+	schema := testutils.CreateSchema(api.SchemaRepo, t, user, &types.Schema{
+		Name:  testutils.CreateName(10),
+		SizeX: 20,
+		SizeY: 10,
+		SizeZ: 30,
+	})
+
+	// login without the admin permission
+	login := func(r *http.Request, u *types.User) {
+		c := core.New(types.CreateConfig(), nil)
+		token, err := c.CreateJWT(u, []types.JWTPermission{types.JWTPermissionUpload, types.JWTPermissionManagement}, time.Hour)
+		assert.NoError(t, err)
+		r.Header.Set("Authorization", token)
+	}
+
+	set := func(as *types.User, sky *types.SchemaViewSky) *httptest.ResponseRecorder {
+		buf, _ := json.Marshal(sky)
+		r := httptest.NewRequest("PUT", "http://", bytes.NewBuffer(buf))
+		r = mux.SetURLVars(r, map[string]string{"schema_uid": schema.UID})
+		login(r, as)
+		w := httptest.NewRecorder()
+		api.Secure(api.SetSchemaViewSky)(w, r)
+		return w
+	}
+
+	del := func(as *types.User) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("DELETE", "http://", nil)
+		r = mux.SetURLVars(r, map[string]string{"schema_uid": schema.UID})
+		login(r, as)
+		w := httptest.NewRecorder()
+		api.Secure(api.DeleteSchemaViewSky)(w, r)
+		return w
+	}
+
+	stored := func() *types.SchemaViewSky {
+		s, err := api.SchemaRepo.GetSchemaByUID(schema.UID)
+		assert.NoError(t, err)
+		return s.ViewSky
+	}
+
+	textures := []string{"sky_top.png", "sky_bottom.png", "sky_east.png", "sky_west.png", "sky_south.png", "sky_north.png^[colorize:#ff0000:50"}
+	skybox := &types.SchemaViewSky{Type: "skybox", BaseColor: "#bccad8", Textures: textures}
+
+	// owner
+	w := set(user, skybox)
+	assert.Equal(t, 200, w.Result().StatusCode)
+	res := &types.SchemaViewSky{}
+	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), res))
+	assert.Equal(t, skybox, res)
+	assert.Equal(t, skybox, stored())
+
+	// returned by the search
+	list, err := api.SchemaSearchRepo.Search(&types.SchemaSearchRequest{SchemaUID: &schema.UID})
+	assert.NoError(t, err)
+	assert.Equal(t, 1, len(list))
+	assert.Equal(t, skybox, list[0].Schema.ViewSky)
+
+	// another user
+	w = set(other, &types.SchemaViewSky{Type: "plain", BaseColor: "#000000"})
+	assert.Equal(t, 403, w.Result().StatusCode)
+	assert.Equal(t, skybox, stored())
+
+	// invalid
+	for _, sky := range []*types.SchemaViewSky{
+		{Type: "rainbow"},
+		{Type: "plain", BaseColor: "red"},
+		{Type: "plain", BaseColor: "#12345"},
+		{Type: "plain", Textures: textures},
+		{Type: "skybox", Textures: textures[:5]},
+		{Type: "skybox", Textures: append(append([]string{}, textures[:5]...), "")},
+		{Type: "skybox", Textures: append(append([]string{}, textures[:5]...), strings.Repeat("a", 257))},
+		{Type: "skybox", Textures: append(append([]string{}, textures[:5]...), "a\nb.png")},
+	} {
+		w = set(user, sky)
+		assert.Equal(t, 400, w.Result().StatusCode, "sky: %+v", sky)
+	}
+	assert.Equal(t, skybox, stored())
+
+	// plain
+	plain := &types.SchemaViewSky{Type: "plain", BaseColor: "#102030"}
+	w = set(user, plain)
+	assert.Equal(t, 200, w.Result().StatusCode)
+	assert.Equal(t, plain, stored())
+
+	// regular is stored as null (viewer default)
+	w = set(user, &types.SchemaViewSky{Type: "regular", BaseColor: "#ffffff"})
+	assert.Equal(t, 200, w.Result().StatusCode)
+	assert.Equal(t, "null", strings.TrimSpace(w.Body.String()))
+	assert.Nil(t, stored())
+
+	// delete, another user
+	assert.Equal(t, 200, set(user, plain).Result().StatusCode)
+	assert.Equal(t, 403, del(other).Result().StatusCode)
+	assert.Equal(t, plain, stored())
+
+	// delete, owner
+	assert.Equal(t, 200, del(user).Result().StatusCode)
+	assert.Nil(t, stored())
+}
