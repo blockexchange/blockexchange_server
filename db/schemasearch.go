@@ -111,6 +111,28 @@ func (r *SchemaSearchRepository) buildWhereQuery(query *strings.Builder, search 
 		i++
 	}
 
+	// size ranges, the expressions are constants
+	for _, r := range []struct {
+		expr     string
+		min, max *int
+	}{
+		{"greatest(size_x, size_y, size_z)", search.MinSize, search.MaxSize},
+		{"greatest(size_x, size_z)", search.MinFootprint, search.MaxFootprint},
+		{"size_y", search.MinHeight, search.MaxHeight},
+	} {
+		min, max := sizeRange(r.min, r.max)
+		if min != nil {
+			query.WriteString(fmt.Sprintf(" and %s >= $%d", r.expr, i))
+			params = append(params, *min)
+			i++
+		}
+		if max != nil {
+			query.WriteString(fmt.Sprintf(" and %s <= $%d", r.expr, i))
+			params = append(params, *max)
+			i++
+		}
+	}
+
 	if search.WithCollection != nil {
 		if *search.WithCollection {
 			// only schematics with collection
@@ -122,9 +144,14 @@ func (r *SchemaSearchRepository) buildWhereQuery(query *strings.Builder, search 
 	}
 
 	if with_order {
-		if search.OrderColumn != nil && search.OrderDirection != nil && types.OrderColumns[*search.OrderColumn] && types.OrderDirections[*search.OrderDirection] {
+		order_expr := ""
+		if search.OrderColumn != nil {
+			order_expr = types.OrderColumns[*search.OrderColumn]
+		}
+		if order_expr != "" && search.OrderDirection != nil && types.OrderDirections[*search.OrderDirection] {
 			// column and direction are validated against allow-lists, bind parameters can't be used for identifiers
-			query.WriteString(fmt.Sprintf(" order by %s %s", *search.OrderColumn, *search.OrderDirection))
+			// mtime as tie-breaker for a stable paging order
+			query.WriteString(fmt.Sprintf(" order by %s %s, mtime desc", order_expr, *search.OrderDirection))
 		} else {
 			query.WriteString(" order by mtime desc")
 		}
@@ -143,6 +170,20 @@ func (r *SchemaSearchRepository) buildWhereQuery(query *strings.Builder, search 
 	}
 
 	return params
+}
+
+// drops negative bounds and swaps a reversed range
+func sizeRange(min, max *int) (*int, *int) {
+	if min != nil && *min < 0 {
+		min = nil
+	}
+	if max != nil && *max < 0 {
+		max = nil
+	}
+	if min != nil && max != nil && *min > *max {
+		min, max = max, min
+	}
+	return min, max
 }
 
 func (r *SchemaSearchRepository) Count(search *types.SchemaSearchRequest) (int64, error) {

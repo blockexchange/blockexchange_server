@@ -194,6 +194,13 @@ export interface SchemaSearchRequest {
 	order_column?: string | null;
 	from_mtime?: number | null;
 	until_mtime?: number | null;
+	// size ranges in nodes (inclusive)
+	min_size?: number | null; // largest dimension
+	max_size?: number | null;
+	min_footprint?: number | null; // longest x/z side
+	max_footprint?: number | null;
+	min_height?: number | null;
+	max_height?: number | null;
 	limit?: number | null;
 	offset?: number | null;
 }

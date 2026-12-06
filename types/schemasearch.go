@@ -5,10 +5,12 @@ var OrderDirections = map[string]bool{
 	"desc": true,
 }
 
-var OrderColumns = map[string]bool{
-	"created": true,
-	"mtime":   true,
-	"stars":   true,
+// allowed order columns and their sql expression
+var OrderColumns = map[string]string{
+	"created": "created",
+	"mtime":   "mtime",
+	"stars":   "stars",
+	"volume":  "(size_x::bigint * size_y * size_z)",
 }
 
 type SchemaSearchResponse struct {
@@ -38,6 +40,16 @@ type SchemaSearchRequest struct {
 	OrderColumn    *string `json:"order_column"`
 	FromMtime      *int64  `json:"from_mtime"`
 	UntilMtime     *int64  `json:"until_mtime"`
+	// size ranges in nodes (inclusive), negative values are ignored, min and max are swapped if reversed
+	// largest dimension of all axes
+	MinSize *int `json:"min_size"`
+	MaxSize *int `json:"max_size"`
+	// longest side of the x/z footprint, independent of the rotation
+	MinFootprint *int `json:"min_footprint"`
+	MaxFootprint *int `json:"max_footprint"`
+	// y size
+	MinHeight *int `json:"min_height"`
+	MaxHeight *int `json:"max_height"`
 	Limit          *int    `json:"limit"`
 	Offset         *int    `json:"offset"`
 	// only schematics starred by this user, set server-side from the token (stars are private)
