@@ -9,6 +9,7 @@ import Register from './components/pages/Register.vue';
 import Search from './components/pages/Search.vue';
 import Start from './components/pages/Start.vue';
 import Tags from './components/pages/Tags.vue';
+import Skyboxes from './components/pages/Skyboxes.vue';
 import Users from './components/pages/Users.vue';
 import UserDetail from './components/pages/UserDetail.vue';
 import SchemaDetail from './components/pages/SchemaDetail.vue';
@@ -68,6 +69,8 @@ const routes: RouteRecordRaw[] = [{
 	path: "/starred", component: StarredSchemas
 },{
 	path: "/tags", component: Tags
+},{
+	path: "/skyboxes", component: Skyboxes
 },{
 	path: "/nodedefinitions", component: Nodedefinitions
 },{

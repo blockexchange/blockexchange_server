@@ -6,53 +6,46 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"unicode"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
 
-// max length of a single skybox texture string (modifiers included)
-const viewSkyMaxTextureLength = 256
-
 var viewSkyColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
-// checks the sky parameters, returns the value to store: nil for the regular sky (viewer default)
-func validateViewSky(sky *types.SchemaViewSky) (*types.SchemaViewSky, error) {
-	if sky.BaseColor != "" && !viewSkyColorPattern.MatchString(sky.BaseColor) {
-		return nil, fmt.Errorf("base_color has to be in the form #rrggbb")
+// checks the sky parameters, returns the value to store: nil for the regular sky (viewer default),
+// {type:"plain", base_color} or {type:"skybox", skybox_uid}
+func (api *Api) validateViewSky(sky *types.SchemaViewSky) (*types.SchemaViewSky, error) {
+	if len(sky.Textures) > 0 {
+		return nil, fmt.Errorf("textures can't be set, pick a skybox preset")
 	}
 
 	switch sky.Type {
 	case "regular":
 		return nil, nil
 	case "plain":
-		if len(sky.Textures) > 0 {
-			return nil, fmt.Errorf("textures are only allowed for the skybox type")
+		if sky.BaseColor != "" && !viewSkyColorPattern.MatchString(sky.BaseColor) {
+			return nil, fmt.Errorf("base_color has to be in the form #rrggbb")
 		}
+		return &types.SchemaViewSky{Type: "plain", BaseColor: sky.BaseColor}, nil
 	case "skybox":
-		if len(sky.Textures) != 6 {
-			return nil, fmt.Errorf("a skybox needs exactly 6 textures, got %d", len(sky.Textures))
+		if uuid.Validate(sky.SkyboxUID) != nil {
+			return nil, fmt.Errorf("unknown skybox_uid '%s'", sky.SkyboxUID)
 		}
-		for i, t := range sky.Textures {
-			if t == "" {
-				return nil, fmt.Errorf("texture %d is empty", i+1)
-			}
-			if len(t) > viewSkyMaxTextureLength {
-				return nil, fmt.Errorf("texture %d is longer than %d characters", i+1, viewSkyMaxTextureLength)
-			}
-			for _, c := range t {
-				if unicode.IsControl(c) {
-					return nil, fmt.Errorf("texture %d contains control characters", i+1)
-				}
-			}
+		k, err := api.SkyboxRepo.GetByUID(sky.SkyboxUID)
+		if err != nil {
+			return nil, err
 		}
+		if k == nil {
+			return nil, fmt.Errorf("unknown skybox_uid '%s'", sky.SkyboxUID)
+		}
+		return &types.SchemaViewSky{Type: "skybox", SkyboxUID: k.UID}, nil
 	default:
 		return nil, fmt.Errorf("unknown type '%s', expected regular, plain or skybox", sky.Type)
 	}
-	return sky, nil
 }
 
-// sets the sky of the 3d viewer, schema owner or admin only, returns the stored sky (null for the regular sky)
+// sets the sky of the 3d viewer, schema owner or admin only, returns the resolved sky (null for the regular sky)
 func (api *Api) SetSchemaViewSky(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
 	if !ctx.CheckPermission(w, types.JWTPermissionManagement) {
 		return
@@ -68,14 +61,26 @@ func (api *Api) SetSchemaViewSky(w http.ResponseWriter, r *http.Request, ctx *Se
 		SendError(w, http.StatusBadRequest, fmt.Sprintf("json parse error: %s", err.Error()))
 		return
 	}
-	stored, err := validateViewSky(sky)
+	stored, err := api.validateViewSky(sky)
 	if err != nil {
 		SendError(w, http.StatusBadRequest, fmt.Sprintf("invalid sky: %s", err.Error()))
 		return
 	}
 
 	err = api.SchemaRepo.UpdateViewSky(schema.UID, stored)
-	Send(w, stored, err)
+	if SendIfError(w, err) {
+		return
+	}
+
+	// resolved skybox preset, like the search returns it
+	if stored != nil && stored.Type == "skybox" {
+		k, err := api.SkyboxRepo.GetByUID(stored.SkyboxUID)
+		if SendIfError(w, err) {
+			return
+		}
+		stored = stored.Resolve(k)
+	}
+	Send(w, stored, nil)
 }
 
 // clears the sky of the 3d viewer (back to the regular sky), schema owner or admin only

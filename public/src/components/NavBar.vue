@@ -131,6 +131,11 @@ async function do_logout() {
 										<i class="fa fa-tags fa-fw"></i> Tags
 									</router-link>
 								</li>
+								<li>
+									<router-link to="/skyboxes" class="dropdown-item">
+										<i class="fa fa-cloud-sun fa-fw"></i> Skyboxes
+									</router-link>
+								</li>
 							</template>
 							<template v-if="has_media">
 								<li><hr class="dropdown-divider"></li>

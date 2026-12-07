@@ -51,13 +51,36 @@ type SchemaViewCamera struct {
 }
 
 // sky of the 3d viewer in the format of player:set_sky (same shape as the SkyParameters of the luanti-viewer)
+// stored as {type:"plain", base_color} or {type:"skybox", skybox_uid}, a skybox is returned with the
+// base_color, textures and name of the referenced preset
 type SchemaViewSky struct {
 	// "regular", "plain" or "skybox"
 	Type string `json:"type"`
-	// "#rrggbb", sky color of "plain", fog color of "skybox"
+	// "#rrggbb", sky color of "plain", fog color of "skybox" (resolved from the preset)
 	BaseColor string `json:"base_color,omitempty"`
-	// six texture strings for "skybox": Y+, Y-, X+, X-, Z-, Z+
+	// six texture strings for "skybox": Y+, Y-, X+, X-, Z-, Z+ (resolved from the preset)
 	Textures []string `json:"textures,omitempty"`
+	// uid of the skybox preset for "skybox"
+	SkyboxUID string `json:"skybox_uid,omitempty"`
+	// name of the skybox preset (resolved, not stored)
+	Name string `json:"name,omitempty"`
+}
+
+// fills in the fields of the given preset (nil: the preset is gone, the regular sky applies)
+func (s *SchemaViewSky) Resolve(k *Skybox) *SchemaViewSky {
+	if s == nil || s.Type != "skybox" {
+		return s
+	}
+	if k == nil {
+		return nil
+	}
+	return &SchemaViewSky{
+		Type:      "skybox",
+		SkyboxUID: k.UID,
+		BaseColor: k.BaseColor,
+		Textures:  k.Textures,
+		Name:      k.Name,
+	}
 }
 
 // checks that the position (node coordinates relative to the schema origin) is a finite value

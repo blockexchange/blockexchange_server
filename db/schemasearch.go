@@ -217,6 +217,7 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 		"stars",
 		"view_camera",
 		"view_sky",
+		"(select to_jsonb(k) from skybox k where k.uid::text = view_sky->>'skybox_uid')",
 		"(select u.name from public.user u where u.uid = user_uid)",
 		"(select c.name from collection c where c.uid = collection_uid)",
 		"array(select sm.mod_name from schemamod sm where sm.schema_uid = uid)::text[]",
@@ -239,7 +240,7 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 			Tags:   []string{},
 			Mods:   []string{},
 		}
-		var view_camera, view_sky []byte // jsonb, nil if null
+		var view_camera, view_sky, skybox []byte // jsonb, nil if null
 		err = rows.Scan(
 			&e.Schema.UID,
 			&e.Schema.Created,
@@ -260,6 +261,7 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 			&e.Schema.Stars,
 			&view_camera,
 			&view_sky,
+			&skybox,
 			&e.Username,
 			&e.CollectionName,
 			pq.Array(&e.Mods),
@@ -285,6 +287,16 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 			if err != nil {
 				return nil, fmt.Errorf("invalid view_sky of schema %s: %w", e.Schema.UID, err)
 			}
+			// skybox preset, nil if missing (stale reference: regular sky)
+			var k *types.Skybox
+			if skybox != nil {
+				k = &types.Skybox{}
+				err = json.Unmarshal(skybox, k)
+				if err != nil {
+					return nil, fmt.Errorf("invalid skybox of schema %s: %w", e.Schema.UID, err)
+				}
+			}
+			e.Schema.ViewSky = e.Schema.ViewSky.Resolve(k)
 		}
 
 		list = append(list, e)

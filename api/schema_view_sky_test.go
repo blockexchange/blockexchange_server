@@ -61,26 +61,30 @@ func TestSchemaViewSky(t *testing.T) {
 	}
 
 	textures := []string{"sky_top.png", "sky_bottom.png", "sky_east.png", "sky_west.png", "sky_south.png", "sky_north.png^[colorize:#ff0000:50"}
-	skybox := &types.SchemaViewSky{Type: "skybox", BaseColor: "#bccad8", Textures: textures}
+	preset := &types.Skybox{Name: testutils.CreateName(10), BaseColor: "#bccad8", Textures: textures}
+	assert.NoError(t, api.SkyboxRepo.Create(preset))
 
-	// owner
-	w := set(user, skybox)
+	stored_skybox := &types.SchemaViewSky{Type: "skybox", SkyboxUID: preset.UID}
+	resolved := &types.SchemaViewSky{Type: "skybox", SkyboxUID: preset.UID, BaseColor: "#bccad8", Textures: textures, Name: preset.Name}
+
+	// owner, a base_color is ignored
+	w := set(user, &types.SchemaViewSky{Type: "skybox", SkyboxUID: preset.UID, BaseColor: "#ffffff"})
 	assert.Equal(t, 200, w.Result().StatusCode)
 	res := &types.SchemaViewSky{}
 	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), res))
-	assert.Equal(t, skybox, res)
-	assert.Equal(t, skybox, stored())
+	assert.Equal(t, resolved, res)
+	assert.Equal(t, stored_skybox, stored())
 
-	// returned by the search
+	// returned resolved by the search
 	list, err := api.SchemaSearchRepo.Search(&types.SchemaSearchRequest{SchemaUID: &schema.UID})
 	assert.NoError(t, err)
 	assert.Equal(t, 1, len(list))
-	assert.Equal(t, skybox, list[0].Schema.ViewSky)
+	assert.Equal(t, resolved, list[0].Schema.ViewSky)
 
 	// another user
 	w = set(other, &types.SchemaViewSky{Type: "plain", BaseColor: "#000000"})
 	assert.Equal(t, 403, w.Result().StatusCode)
-	assert.Equal(t, skybox, stored())
+	assert.Equal(t, stored_skybox, stored())
 
 	// invalid
 	for _, sky := range []*types.SchemaViewSky{
@@ -88,15 +92,16 @@ func TestSchemaViewSky(t *testing.T) {
 		{Type: "plain", BaseColor: "red"},
 		{Type: "plain", BaseColor: "#12345"},
 		{Type: "plain", Textures: textures},
-		{Type: "skybox", Textures: textures[:5]},
-		{Type: "skybox", Textures: append(append([]string{}, textures[:5]...), "")},
-		{Type: "skybox", Textures: append(append([]string{}, textures[:5]...), strings.Repeat("a", 257))},
-		{Type: "skybox", Textures: append(append([]string{}, textures[:5]...), "a\nb.png")},
+		{Type: "skybox"},
+		{Type: "skybox", SkyboxUID: "not-a-uuid"},
+		{Type: "skybox", SkyboxUID: "00000000-0000-0000-0000-000000000000"},
+		{Type: "skybox", SkyboxUID: preset.UID, Textures: textures},
+		{Type: "skybox", BaseColor: "#bccad8", Textures: textures},
 	} {
 		w = set(user, sky)
 		assert.Equal(t, 400, w.Result().StatusCode, "sky: %+v", sky)
 	}
-	assert.Equal(t, skybox, stored())
+	assert.Equal(t, stored_skybox, stored())
 
 	// plain
 	plain := &types.SchemaViewSky{Type: "plain", BaseColor: "#102030"}

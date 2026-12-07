@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import BreadCrumb from "../Breadcrumb.vue";
@@ -13,6 +13,7 @@ import { START, USERS, USER_DETAIL, SCHEMA_DETAIL, SCHEMA_VIEW_3D } from "../../
 
 import { schema_search, schema_set_view_camera, schema_reset_view_camera } from "../../api/schema";
 import { has_permission, get_user_uid } from "../../service/login";
+import { fetch_skyboxes } from "../../service/skyboxes";
 import type { ErrorResponse, Schema, SchemaViewCamera, SchemaViewSky } from "../../api/types";
 
 const props = defineProps<{
@@ -169,6 +170,12 @@ const reset_start_view = (schema: Schema) => run_view_update(async () => {
 
 // sky editor (owner / admin), its changes are previewed in the viewer
 const sky_editor_open = ref(false);
+// the skybox presets to pick from, fresh every time the editor opens
+watch(sky_editor_open, open => {
+	if (open) {
+		fetch_skyboxes().catch(e => console.warn("loading the skyboxes failed", e));
+	}
+});
 const preview_sky = (sky: SchemaViewSky | null) => viewer.value?.set_sky(sky);
 const sky_saved = (schema: Schema, sky: SchemaViewSky | null) => schema.view_sky = sky;
 
@@ -217,7 +224,7 @@ const fetch_data = () => ({
 						</button>
 						<button type="button" class="btn btn-outline-success" :class="{ active: sky_editor_open }"
 							:aria-pressed="sky_editor_open" @click="sky_editor_open = !sky_editor_open"
-							title="Change the sky of the 3D view: a plain color or a skybox">
+							title="Change the sky of the 3D view: a plain color or a skybox preset">
 							<i class="fa fa-cloud-sun"></i>
 							Sky
 						</button>
@@ -265,7 +272,7 @@ const fetch_data = () => ({
 				<b>Copy link</b> copies a link that opens the view at the current position.
 				<template v-if="allow_edit(data.search_result.schema)">
 					<b>Set start view</b> saves the current camera position and view direction as the start view for everyone.
-					<b>Sky</b> changes the sky (a plain color or a skybox from the media files) for everyone.
+					<b>Sky</b> changes the sky (a plain color or a skybox preset) for everyone.
 				</template>
 			</p>
 			<schema-media-licenses class="mt-3" :names="used_media"/>

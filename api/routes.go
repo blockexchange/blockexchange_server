@@ -82,6 +82,11 @@ func (api *Api) SetupRoutes(r *mux.Router, cfg *types.Config) {
 	r.HandleFunc("/api/tags", api.Secure(api.CreateTag)).Methods(http.MethodPost)
 	r.HandleFunc("/api/tags/{tag_uid}", api.Secure(api.UpdateTag)).Methods(http.MethodPut)
 
+	r.HandleFunc("/api/skybox", api.GetSkyboxes).Methods(http.MethodGet)
+	r.HandleFunc("/api/skybox", api.Secure(api.CreateSkybox)).Methods(http.MethodPost)
+	r.HandleFunc("/api/skybox/{skybox_uid}", api.Secure(api.UpdateSkybox)).Methods(http.MethodPut)
+	r.HandleFunc("/api/skybox/{skybox_uid}", api.Secure(api.DeleteSkybox)).Methods(http.MethodDelete)
+
 	r.HandleFunc("/api/schemamod/count", api.GetSchemaModCount).Methods(http.MethodGet)
 
 	r.HandleFunc("/api/schema/mtimes", api.GetSchemaMtimes).Methods(http.MethodPost)

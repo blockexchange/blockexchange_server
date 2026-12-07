@@ -25,6 +25,7 @@ type Repositories struct {
 	MediaRepo                 *MediaRepository
 	LuantiMediaConnectionRepo *LuantiMediaConnectionRepository
 	GitMediaSourceRepo        *GitMediaSourceRepository
+	SkyboxRepo                *SkyboxRepository
 	PGLock                    *pglock.Client
 	// schema mtime change notifications (only set up by Init, nil otherwise)
 	SchemaChanges *SchemaChangeNotifier
@@ -51,6 +52,7 @@ func NewRepositories(g *gorm.DB, DB *sql.DB, pgl *pglock.Client) *Repositories {
 		MediaRepo:                 &MediaRepository{g: g},
 		LuantiMediaConnectionRepo: &LuantiMediaConnectionRepository{g: g},
 		GitMediaSourceRepo:        &GitMediaSourceRepository{g: g},
+		SkyboxRepo:                &SkyboxRepository{g: g},
 		PGLock:                    pgl,
 	}
 }

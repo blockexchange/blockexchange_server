@@ -15,6 +15,7 @@ export const SEARCH: BreadcrumbItem = { name: "Browse", icon: "search", link: "/
 export const SCHEMA_IMPORT: BreadcrumbItem = { name: "Import files", icon: "upload", link: "/import" };
 export const SCHEMA_NEW: BreadcrumbItem = { name: "New schematic", icon: "plus", link: "/new" };
 export const TAGS: BreadcrumbItem = { name: "Tags", icon: "tags", link: "/tags" };
+export const SKYBOXES: BreadcrumbItem = { name: "Skyboxes", icon: "cloud-sun", link: "/skyboxes" };
 export const NODEDEFINITIONS: BreadcrumbItem = { name: "Node definitions", icon: "cube", link: "/nodedefinitions" };
 export const MEDIAFILES: BreadcrumbItem = { name: "Media files", icon: "image", link: "/mediafiles" };
 export const STARRED: BreadcrumbItem = { name: "Starred", icon: "star", link: "/starred" };

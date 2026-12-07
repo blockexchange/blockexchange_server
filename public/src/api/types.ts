@@ -152,13 +152,33 @@ export interface SchemaViewCamera {
 export type SchemaViewSkyType = "regular" | "plain" | "skybox";
 
 // sky of the 3d viewer in the format of player:set_sky (same shape as the SkyParameters of the luanti-viewer)
+// stored as {type: "plain", base_color} or {type: "skybox", skybox_uid}, a skybox is returned with the
+// base_color, textures and name of the referenced preset
 export interface SchemaViewSky {
 	type: SchemaViewSkyType;
-	// "#rrggbb", sky color of "plain", fog color of "skybox"
+	// "#rrggbb", sky color of "plain", fog color of "skybox" (from the preset)
 	base_color?: string;
-	// six texture strings for "skybox": Y+ (top), Y- (bottom), X+ (east), X- (west), Z- (south), Z+ (north)
+	// six texture strings for "skybox": Y+ (top), Y- (bottom), X+ (east), X- (west), Z- (south), Z+ (north) (from the preset)
 	textures?: string[];
+	// uid of the skybox preset
+	skybox_uid?: string;
+	// name of the skybox preset (returned only)
+	name?: string;
 }
+
+// skybox preset for the 3d view, managed by admins
+export interface Skybox {
+	uid: string;
+	name: string;
+	description: string;
+	// "#rrggbb", fog color
+	base_color: string;
+	// six texture strings: Y+ (top), Y- (bottom), X+ (east), X- (west), Z- (south), Z+ (north)
+	textures: string[];
+	created: number;
+}
+
+export type SkyboxRequest = Pick<Skybox, "name" | "description" | "base_color" | "textures">;
 
 export type SchemaScreenshotKind = "iso_0" | "iso_90" | "iso_180" | "iso_270" | "map";
 
