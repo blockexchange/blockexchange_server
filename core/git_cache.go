@@ -18,7 +18,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/sirupsen/logrus"
@@ -27,9 +26,14 @@ import (
 // local cache of the git repositories used in the wasm packs: one bare repository per url,
 // only the needed commits are fetched (shallow) and the files are read from the object store without a checkout
 //
-//	<dir>/<sha256(url)>/        bare repository
-//	<dir>/<sha256(url)>/bx-url  the url, for debugging
-//	<dir>/<sha256(url)>/bx-used touched on every use, for the eviction
+//	<dir>/<sha256(url)>/            bare repository
+//	<dir>/<sha256(url)>/bx-url      the url, for debugging
+//	<dir>/<sha256(url)>/bx-used     touched on every use, for the eviction; written last on init, marks a complete repository
+//	<dir>/<sha256(url)>.lock        flock: shared while a build uses the repository, exclusive for maintenance
+//	<dir>/<sha256(url)>.fetch.lock  flock: exclusive while fetching into the repository
+//
+// the locks are files so several processes can share the cache dir (rolling deploys); the lock files stay
+// when a repository is evicted, removing them would let two processes lock different files of the same name
 
 var (
 	// total size of the cached repositories, the least recently used ones are removed first
@@ -48,27 +52,16 @@ const (
 
 type gitRepoCache struct {
 	dir string
-
-	// guards repos and the users/busy state of each repo
-	mu    sync.Mutex
-	cond  *sync.Cond
-	repos map[string]*gitRepo
 }
 
 type gitRepo struct {
 	dir string
-	// serializes fetches into the repository
-	fetch_lock sync.Mutex
-	// number of builds using the repository, maintenance only runs without users
-	users int
-	// maintenance (pruning, removal) in progress, new users wait
-	busy bool
+	// shared lock while in use, maintenance only runs without users
+	lock *fileLock
 }
 
 func newGitRepoCache(dir string) *gitRepoCache {
-	c := &gitRepoCache{dir: dir, repos: map[string]*gitRepo{}}
-	c.cond = sync.NewCond(&c.mu)
-	return c
+	return &gitRepoCache{dir: dir}
 }
 
 func gitRepoKey(url string) string {
@@ -76,60 +69,69 @@ func gitRepoKey(url string) string {
 	return hex.EncodeToString(h[:16])
 }
 
-// marks the repository as used, its commits stay available until release() is called
-func (c *gitRepoCache) acquire(url string) *gitRepo {
+// marks the repository as used, its commits stay available until release() is called,
+// waits if the repository is being maintained
+func (c *gitRepoCache) acquire(ctx context.Context, url string) (*gitRepo, error) {
 	dir := filepath.Join(c.dir, gitRepoKey(url))
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	repo := c.repos[dir]
-	if repo == nil {
-		repo = &gitRepo{dir: dir}
-		c.repos[dir] = repo
+	lock, err := lockFile(ctx, dir+".lock", false)
+	if err != nil {
+		return nil, fmt.Errorf("lock git cache repository: %w", err)
 	}
-	for repo.busy {
-		c.cond.Wait()
-	}
-	repo.users++
-	return repo
+	return &gitRepo{dir: dir, lock: lock}, nil
 }
 
 func (c *gitRepoCache) release(repo *gitRepo) {
-	c.mu.Lock()
-	repo.users--
-	c.mu.Unlock()
-	c.cond.Broadcast()
+	repo.lock.unlock()
 }
 
-// claims the repository for maintenance, false if it is in use
-func (c *gitRepoCache) tryMaintain(dir string) (*gitRepo, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	repo := c.repos[dir]
-	if repo == nil {
-		repo = &gitRepo{dir: dir}
-		c.repos[dir] = repo
+// claims the repository for maintenance (pruning, removal), nil if it is in use
+func (c *gitRepoCache) tryMaintain(dir string) *fileLock {
+	lock, err := tryLockFile(dir+".lock", true)
+	if err != nil {
+		logrus.WithError(err).WithField("dir", dir).Warn("git cache: lock failed")
+		return nil
 	}
-	if repo.users > 0 || repo.busy {
-		return nil, false
-	}
-	repo.busy = true
-	return repo, true
+	return lock
 }
 
-func (c *gitRepoCache) doneMaintain(repo *gitRepo) {
-	c.mu.Lock()
-	repo.busy = false
-	c.mu.Unlock()
-	c.cond.Broadcast()
+// true if the repository was initialized completely, false if missing or left over from an interrupted init
+func gitCacheRepoComplete(dir string) bool {
+	for _, name := range []string{"HEAD", gitCacheUsedFile} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
+// removes the lock and temp files of git processes that were killed (crash, restart), only call
+// while no other git process can write to the repository
+func gitRemoveStaleFiles(dir string) {
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		name := d.Name()
+		// "shallow.lock", "packed-refs.lock", "refs/bx/<commit>.lock", "objects/pack/tmp_pack_*", "gc.pid"
+		if strings.HasSuffix(name, ".lock") || strings.HasPrefix(name, "tmp_") || name == "gc.pid" {
+			logrus.WithField("file", p).Debug("git cache: removing stale file")
+			os.Remove(p)
+		}
+		return nil
+	})
 }
 
 // makes sure the commit is in the local repository, fetches only that commit if it is missing
 func (c *gitRepoCache) ensureCommit(ctx context.Context, repo *gitRepo, url, commit string) error {
-	repo.fetch_lock.Lock()
-	defer repo.fetch_lock.Unlock()
+	fetch_lock, err := lockFile(ctx, repo.dir+".fetch.lock", true)
+	if err != nil {
+		return fmt.Errorf("lock git cache repository: %w", err)
+	}
+	defer fetch_lock.unlock()
 
 	created := false
-	if _, err := os.Stat(filepath.Join(repo.dir, "HEAD")); err != nil {
+	if !gitCacheRepoComplete(repo.dir) {
+		os.RemoveAll(repo.dir)
 		err = gitInitCacheRepo(ctx, repo.dir, url)
 		if err != nil {
 			os.RemoveAll(repo.dir)
@@ -145,11 +147,14 @@ func (c *gitRepoCache) ensureCommit(ctx context.Context, repo *gitRepo, url, com
 			metrics.WasmGitFetches.WithLabelValues("cached").Inc()
 			return nil
 		}
+		// fetches hold the fetch lock, maintenance the exclusive lock and the readers don't write:
+		// the lock files of a killed fetch would make every further fetch fail
+		gitRemoveStaleFiles(repo.dir)
 	}
 
 	// the ref keeps the commit from being pruned, the existing refs are sent as "have"
 	// so the remote only sends the objects that are not here yet
-	_, err := runGit(ctx, repo.dir, "fetch", "--quiet", "--depth", "1", "--no-tags", "--no-write-fetch-head",
+	_, err = runGit(ctx, repo.dir, "fetch", "--quiet", "--depth", "1", "--no-tags", "--no-write-fetch-head",
 		"--end-of-options", url, "+"+commit+":"+gitCacheRefs+commit)
 	if err != nil {
 		metrics.WasmGitFetches.WithLabelValues("error").Inc()
@@ -305,8 +310,8 @@ func copyGitArchive(tw *tar.Writer, r io.Reader, archive_dir string, budget int6
 	}
 }
 
-// prunes old commits and removes the least recently used repositories until the cache fits WasmGitCacheMaxSize,
-// repositories in use are skipped
+// removes incomplete repositories and stale files, prunes old commits and removes the least recently used
+// repositories until the cache fits WasmGitCacheMaxSize, repositories in use are skipped
 func (c *gitRepoCache) maintain(ctx context.Context) {
 	entries, err := os.ReadDir(c.dir)
 	if err != nil {
@@ -325,13 +330,20 @@ func (c *gitRepoCache) maintain(ctx context.Context) {
 			continue
 		}
 		dir := filepath.Join(c.dir, e.Name())
-		repo, ok := c.tryMaintain(dir)
-		if ok {
+		if lock := c.tryMaintain(dir); lock != nil {
+			if !gitCacheRepoComplete(dir) {
+				// interrupted init, nobody uses it
+				logrus.WithField("dir", dir).Debug("git cache: removing incomplete repository")
+				os.RemoveAll(dir)
+				lock.unlock()
+				continue
+			}
+			gitRemoveStaleFiles(dir)
 			err = gitPruneCommits(ctx, dir, WasmGitCacheMaxCommits)
 			if err != nil {
 				logrus.WithError(err).WithField("dir", dir).Warn("git cache: prune failed")
 			}
-			c.doneMaintain(repo)
+			lock.unlock()
 		}
 
 		size, err := dirSize(dir)
@@ -351,13 +363,13 @@ func (c *gitRepoCache) maintain(ctx context.Context) {
 		if total <= WasmGitCacheMaxSize {
 			break
 		}
-		repo, ok := c.tryMaintain(r.dir)
-		if !ok {
+		lock := c.tryMaintain(r.dir)
+		if lock == nil {
 			continue
 		}
 		logrus.WithFields(logrus.Fields{"dir": r.dir, "size": r.size}).Debug("git cache: evicting")
 		err = os.RemoveAll(r.dir)
-		c.doneMaintain(repo)
+		lock.unlock()
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			continue
 		}

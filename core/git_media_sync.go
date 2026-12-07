@@ -25,6 +25,7 @@ import (
 //
 //	<dir>/<sha256(url)>/        bare repository
 //	<dir>/<sha256(url)>/bx-url  the url, for debugging
+//	<dir>/<sha256(url)>.lock    flock: exclusive during a sync (the pglock is per source, sources can share a url)
 
 // upper bound for a whole sync run (fetch and import)
 const gitMediaSyncTimeout = 15 * time.Minute
@@ -104,28 +105,51 @@ func parseGitMediaTree(out string) ([]gitMediaEntry, int) {
 	return entries, skipped
 }
 
-// creates or updates the local copy of the repository, returns its directory
-func gitMediaFetch(ctx context.Context, cache_dir, url string) (string, error) {
-	dir := filepath.Join(cache_dir, gitRepoKey(url))
-	if _, err := os.Stat(filepath.Join(dir, "HEAD")); err != nil {
-		err = gitInitCacheRepo(ctx, dir, url)
+// creates or updates the local copy of the repository in dir, the caller holds its lock
+func gitMediaFetch(ctx context.Context, dir, url string) error {
+	if !gitCacheRepoComplete(dir) {
+		os.RemoveAll(dir)
+		err := gitInitCacheRepo(ctx, dir, url)
 		if err != nil {
 			os.RemoveAll(dir)
-			return "", err
+			return err
 		}
+	} else {
+		// left over from a sync that was killed (restart), the lock guarantees that no git process is running
+		gitRemoveStaleFiles(dir)
 	}
 
 	_, err := runGit(ctx, dir, "fetch", "--quiet", "--depth", "1", "--no-tags", "--no-write-fetch-head",
 		"--end-of-options", url, "+HEAD:"+gitMediaRef)
 	if err != nil {
-		return "", err
+		return err
 	}
 	// drops the objects of the previous commits
 	_, err = runGit(ctx, dir, "gc", "--quiet", "--prune=now")
+	return err
+}
+
+// removes repositories of interrupted inits, the other leftovers are cleaned up on the next sync
+func gitMediaMaintain(cache_dir string) {
+	entries, err := os.ReadDir(cache_dir)
 	if err != nil {
-		return "", err
+		return
 	}
-	return dir, nil
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		dir := filepath.Join(cache_dir, e.Name())
+		lock, err := tryLockFile(dir+".lock", true)
+		if err != nil || lock == nil {
+			continue
+		}
+		if !gitCacheRepoComplete(dir) {
+			logrus.WithField("dir", dir).Debug("git media cache: removing incomplete repository")
+			os.RemoveAll(dir)
+		}
+		lock.unlock()
+	}
 }
 
 // reads the blobs with a single "git cat-file --batch" process, fn is called in the order of the entries
@@ -225,7 +249,14 @@ func (c *Core) syncGitMediaSource(src *types.GitMediaSource) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gitMediaSyncTimeout)
 	defer cancel()
 
-	dir, err := gitMediaFetch(ctx, c.gitMediaCacheDir(), src.GitURL)
+	dir := filepath.Join(c.gitMediaCacheDir(), gitRepoKey(src.GitURL))
+	lock, err := lockFile(ctx, dir+".lock", true)
+	if err != nil {
+		return "", fmt.Errorf("lock: %w", err)
+	}
+	defer lock.unlock()
+
+	err = gitMediaFetch(ctx, dir, src.GitURL)
 	if err != nil {
 		return "", fmt.Errorf("fetch: %w", err)
 	}

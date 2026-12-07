@@ -256,6 +256,10 @@ func (cache *wasmPackCache) build(ctx context.Context, key string, deps []resolv
 	}
 	defer os.Remove(f.Name())
 	manifest, err := buildWasmPack(ctx, cache.git, deps, exclude_mods, f)
+	if err == nil {
+		// on disk before the rename: the cache survives restarts, a truncated pack would be served with a valid etag
+		err = f.Sync()
+	}
 	if err != nil {
 		f.Close()
 		return nil, err
@@ -269,7 +273,7 @@ func (cache *wasmPackCache) build(ctx context.Context, key string, deps []resolv
 	if err != nil {
 		return nil, err
 	}
-	err = os.WriteFile(cache.manifestPath(key), data, 0644)
+	err = writeFileAtomic(cache.manifestPath(key), data)
 	if err != nil {
 		return nil, err
 	}
@@ -286,6 +290,44 @@ func (cache *wasmPackCache) build(ctx context.Context, key string, deps []resolv
 		return nil, fmt.Errorf("pack '%s' missing after build", key)
 	}
 	return p, nil
+}
+
+// writes the file under a temp name and renames it, readers see the old or the new content
+func writeFileAtomic(name string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(name), ".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Sync()
+	}
+	if err != nil {
+		f.Close()
+		return err
+	}
+	err = f.Close()
+	if err != nil {
+		return err
+	}
+	err = os.Chmod(f.Name(), 0644)
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), name)
+}
+
+// cleans up the caches after a restart (leftovers of interrupted builds, a lowered size limit) and
+// sets the cache size metrics, runs in the background
+func (c *Core) StartCacheMaintenance() {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), WasmPackBuildTimeout)
+		defer cancel()
+		c.wasmPacks.evict("")
+		c.wasmPacks.git.maintain(ctx)
+		gitMediaMaintain(c.gitMediaCacheDir())
+	}()
 }
 
 // removes the least recently used packs until the cache fits WasmPackCacheMaxSize, keeps the given pack

@@ -87,6 +87,7 @@ func main() {
 
 	// start background jobs
 	jobs.Start(repos, api)
+	api.StartCacheMaintenance()
 
 	notify.ServerStarted(cfg.ExecuteJobs)
 

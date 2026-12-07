@@ -114,9 +114,12 @@ func buildWasmPack(ctx context.Context, git *gitRepoCache, deps []resolvedDepend
 
 	// everything is fetched before the first byte is written
 	for _, rd := range deps {
-		repo := git.acquire(rd.dep.GitURL)
+		repo, err := git.acquire(ctx, rd.dep.GitURL)
+		if err != nil {
+			return nil, err
+		}
 		defer git.release(repo)
-		err := git.ensureCommit(ctx, repo, rd.dep.GitURL, rd.commit)
+		err = git.ensureCommit(ctx, repo, rd.dep.GitURL, rd.commit)
 		if err != nil {
 			return nil, err
 		}

@@ -47,9 +47,10 @@ Optional:
 * **IRC_DIGEST_HOUR** utc hour of the daily irc digest with the latest updated schematics (default: `18`, only on the `EXECUTE_JOBS=true` instance)
 * **BASE_URL** Application base url, used for redirects (without trailing slash)
 * **DEFAULT_ROLE** Role assigned to newly registered users, `DEFAULT` (default) or `ADMIN`
-* **WASM_PACK_CACHE_DIR** Cache directory for the game/mod packs of the "Edit Online" client (default: `blockexchange-wasm-packs` in the temp directory, max 2 GB, least recently used packs are removed first)
+* **CACHE_DIR** Base directory for the caches below, each one goes into its own sub-folder unless it is set explicitly (default in the docker image: `/var/cache/blockexchange`, otherwise unset). The caches survive restarts if this is on a volume and can be shared by several instances (rolling deploys, worker) on the same host
+* **WASM_PACK_CACHE_DIR** Cache directory for the game/mod packs of the "Edit Online" client (default: `wasm-packs` in `CACHE_DIR`, or `blockexchange-wasm-packs` in the temp directory, max 2 GB, least recently used packs are removed first)
 * **WASM_GIT_CACHE_DIR** Cache directory for the git repositories of the game/mod packs, only the needed commits are fetched (default: `git` in the pack cache directory, max 50 GB, least recently used repositories are removed first)
-* **GIT_MEDIA_CACHE_DIR** Cache directory for the git repositories of the git media sources, only the latest commit of the default branch is kept (default: `blockexchange-git-media` in the temp directory)
+* **GIT_MEDIA_CACHE_DIR** Cache directory for the git repositories of the git media sources, only the latest commit of the default branch is kept (default: `git-media` in `CACHE_DIR`, or `blockexchange-git-media` in the temp directory)
 * **METRICS_ADDR** Listen address for the prometheus `/metrics` endpoint, for example `:9090` (default: served on the main listener on port 8080) — a Grafana dashboard for these metrics is in `monitoring/grafana/blockexchange.json` (a `dashboard.grafana.app/v2beta1` resource, deployed on push to master by the `grafana` workflow with [gcx](https://github.com/grafana/gcx))
 * **GITHUB_APP_SECRET** Github app secret key
 * **GITHUB_APP_ID** Github app ID
@@ -79,6 +80,8 @@ services:
    - PGPORT=5432
    - BLOCKEXCHANGE_NAME=My-Blockexchange
    - BLOCKEXCHANGE_OWNER=yourname
+  volumes:
+   - "./data/cache:/var/cache/blockexchange"
   ports:
    - "8080:8080"
 

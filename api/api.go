@@ -35,6 +35,11 @@ func (a *Api) Stop() {
 	}
 }
 
+// cleans up the disk caches left by the previous run, in the background
+func (a *Api) StartCacheMaintenance() {
+	a.core.StartCacheMaintenance()
+}
+
 func NewApi(repos *db.Repositories, cfg *types.Config) (*Api, *mux.Router, error) {
 	r := mux.NewRouter()
 	r.Use(middleware.PrometheusMiddleware)

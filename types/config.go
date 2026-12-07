@@ -3,6 +3,7 @@ package types
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/luanti-golang/oauth"
 )
@@ -32,11 +33,13 @@ type Config struct {
 	CookieSecure        bool
 	CookieName          string
 	DefaultRole         UserRole
-	// cache directory for the luanti wasm packs, a temp directory if empty
+	// base directory for the caches below, used for the ones that aren't set explicitly
+	CacheDir string
+	// cache directory for the luanti wasm packs, "wasm-packs" in CacheDir or a temp directory if empty
 	WasmPackCacheDir string
 	// cache directory for the git repositories of the wasm packs, "git" in WasmPackCacheDir if empty
 	WasmGitCacheDir string
-	// cache directory for the git repositories of the media sources, a temp directory if empty
+	// cache directory for the git repositories of the media sources, "git-media" in CacheDir or a temp directory if empty
 	GitMediaCacheDir string
 	// listen address for /metrics (for example ":9090"), served on the main listener if empty
 	MetricsAddr string
@@ -55,10 +58,19 @@ func CreateConfig() *Config {
 		CookieName:       "blockexchange-v2",
 		OauthLogin:       &OauthLogin{},
 		DefaultRole:      UserRoleDefault,
+		CacheDir:         os.Getenv("CACHE_DIR"),
 		WasmPackCacheDir: os.Getenv("WASM_PACK_CACHE_DIR"),
 		WasmGitCacheDir:  os.Getenv("WASM_GIT_CACHE_DIR"),
 		GitMediaCacheDir: os.Getenv("GIT_MEDIA_CACHE_DIR"),
 		MetricsAddr:      os.Getenv("METRICS_ADDR"),
+	}
+
+	// the wasm git cache defaults to the "git" folder in the pack cache, so it moves along
+	if cfg.CacheDir != "" && cfg.WasmPackCacheDir == "" {
+		cfg.WasmPackCacheDir = filepath.Join(cfg.CacheDir, "wasm-packs")
+	}
+	if cfg.CacheDir != "" && cfg.GitMediaCacheDir == "" {
+		cfg.GitMediaCacheDir = filepath.Join(cfg.CacheDir, "git-media")
 	}
 
 	if os.Getenv("DEFAULT_ROLE") != "" {

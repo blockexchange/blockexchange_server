@@ -20,7 +20,10 @@ func gitCacheRepos(t *testing.T, cache_dir string) []string {
 	assert.NoError(t, err)
 	names := []string{}
 	for _, e := range entries {
-		names = append(names, e.Name())
+		// the lock files next to the repositories stay
+		if e.IsDir() {
+			names = append(names, e.Name())
+		}
 	}
 	return names
 }

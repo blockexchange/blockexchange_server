@@ -19,6 +19,9 @@ FROM alpine:3.24.4
 # git is needed to fetch the mod dependencies for the wasm packs
 RUN apk add --no-cache git ca-certificates
 COPY --from=go-app /data/blockexchange /
+# wasm packs and git repositories, mount a volume to keep them over container updates
+ENV CACHE_DIR=/var/cache/blockexchange
+VOLUME /var/cache/blockexchange
 EXPOSE 8080
 
 CMD ["/blockexchange"]

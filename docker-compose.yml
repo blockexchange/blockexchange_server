@@ -36,6 +36,7 @@ services:
    - ".:/data"
    - "go_dir:/go"
    - "go_cache:/.cache"
+   - "bx_cache:/var/cache/blockexchange"
   environment:
    - PGUSER=postgres
    - PGPASSWORD=enter
@@ -43,6 +44,7 @@ services:
    - PGDATABASE=postgres
    - PGPORT=5432
    - LOGLEVEL=debug
+   - CACHE_DIR=/var/cache/blockexchange
    - BLOCKEXCHANGE_NAME=My-Blockexchange
    - BLOCKEXCHANGE_OWNER=yourname
    - BLOCKEXCHANGE_KEY=abcdefSecretKey
@@ -107,4 +109,5 @@ volumes:
   world_data: {}
   go_cache: {}
   go_dir: {}
+  bx_cache: {}
   node_modules: {}
