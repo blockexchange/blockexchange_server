@@ -24,11 +24,11 @@ func (r *TagRepository) Update(tag *types.Tag) error {
 }
 
 func (r *TagRepository) GetByUID(uid string) (*types.Tag, error) {
-	return FindSingle[types.Tag](r.g.Where(types.Tag{UID: uid}))
+	return FindSingle[types.Tag](r.g.Where("uid = ?", uid))
 }
 
 func (r *TagRepository) GetByName(name string) (*types.Tag, error) {
-	return FindSingle[types.Tag](r.g.Where(types.Tag{Name: name}))
+	return FindSingle[types.Tag](r.g.Where("name = ?", name))
 }
 
 func (r *TagRepository) GetAll() ([]*types.Tag, error) {

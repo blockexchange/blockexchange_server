@@ -12,7 +12,7 @@ type LuantiMediaConnectionRepository struct {
 }
 
 func (r *LuantiMediaConnectionRepository) GetByID(id string) (*types.LuantiMediaConnection, error) {
-	return FindSingle[types.LuantiMediaConnection](r.g.Where(types.LuantiMediaConnection{ID: id}))
+	return FindSingle[types.LuantiMediaConnection](r.g.Where("id = ?", id))
 }
 
 func (r *LuantiMediaConnectionRepository) GetAll() ([]*types.LuantiMediaConnection, error) {

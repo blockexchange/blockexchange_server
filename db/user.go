@@ -12,7 +12,7 @@ type UserRepository struct {
 }
 
 func (r *UserRepository) GetUserByUID(uid string) (*types.User, error) {
-	return FindSingle[types.User](r.g.Where(types.User{UID: uid}))
+	return FindSingle[types.User](r.g.Where("uid = ?", uid))
 }
 
 func (r *UserRepository) CountUsers() (int64, error) {
@@ -21,11 +21,11 @@ func (r *UserRepository) CountUsers() (int64, error) {
 }
 
 func (r *UserRepository) GetUserByName(name string) (*types.User, error) {
-	return FindSingle[types.User](r.g.Where(types.User{Name: name}))
+	return FindSingle[types.User](r.g.Where("name = ?", name))
 }
 
 func (r *UserRepository) GetUserByExternalIdAndType(external_id string, ut types.UserType) (*types.User, error) {
-	return FindSingle[types.User](r.g.Where(types.User{ExternalID: &external_id, Type: ut}))
+	return FindSingle[types.User](r.g.Where("external_id = ? and type = ?", external_id, ut))
 }
 
 func (r *UserRepository) GetUsers(limit, offset int) ([]*types.User, error) {

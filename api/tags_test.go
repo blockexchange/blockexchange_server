@@ -18,8 +18,12 @@ func TestCreateAndUpdateTag(t *testing.T) {
 	api := NewTestApi(t)
 	user := testutils.CreateUser(api.UserRepo, t, nil)
 
+	// unique names, the test database is shared and keeps the tags of earlier runs
+	name := "tag-" + testutils.CreateName(10)
+	new_name := "tag-" + testutils.CreateName(10)
+
 	// create
-	buf, _ := json.Marshal(map[string]any{"name": " my-tag ", "description": "desc", "restricted": true})
+	buf, _ := json.Marshal(map[string]any{"name": " " + name + " ", "description": "desc", "restricted": true})
 	r := httptest.NewRequest("POST", "http://", bytes.NewBuffer(buf))
 	w := httptest.NewRecorder()
 	Login(t, r, user)
@@ -29,7 +33,7 @@ func TestCreateAndUpdateTag(t *testing.T) {
 	tag := &types.Tag{}
 	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), tag))
 	assert.NotEmpty(t, tag.UID)
-	assert.Equal(t, "my-tag", tag.Name)
+	assert.Equal(t, name, tag.Name)
 	assert.True(t, tag.Restricted)
 
 	// duplicate name
@@ -48,7 +52,7 @@ func TestCreateAndUpdateTag(t *testing.T) {
 	assert.Equal(t, 400, w.Result().StatusCode)
 
 	// update, clearing restricted and description
-	buf, _ = json.Marshal(map[string]any{"name": "renamed", "description": "", "restricted": false})
+	buf, _ = json.Marshal(map[string]any{"name": new_name, "description": "", "restricted": false})
 	r = httptest.NewRequest("PUT", "http://", bytes.NewBuffer(buf))
 	r = mux.SetURLVars(r, map[string]string{"tag_uid": tag.UID})
 	w = httptest.NewRecorder()
@@ -58,7 +62,10 @@ func TestCreateAndUpdateTag(t *testing.T) {
 
 	stored, err := api.TagRepo.GetByUID(tag.UID)
 	assert.NoError(t, err)
-	assert.Equal(t, "renamed", stored.Name)
+	if !assert.NotNil(t, stored) {
+		return
+	}
+	assert.Equal(t, new_name, stored.Name)
 	assert.Equal(t, "", stored.Description)
 	assert.False(t, stored.Restricted)
 

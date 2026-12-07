@@ -14,8 +14,17 @@ func (api *Api) CreateOrUpdateCollection(w http.ResponseWriter, r *http.Request,
 	c := &types.Collection{}
 	err := json.NewDecoder(r.Body).Decode(c)
 	if err != nil {
-		SendError(w, 500, fmt.Sprintf("json error: %s", err))
+		SendError(w, 400, fmt.Sprintf("json error: %s", err))
 		return
+	}
+
+	// PUT /api/collection/{collection_uid}: the uid in the path wins
+	if path_uid := mux.Vars(r)["collection_uid"]; path_uid != "" {
+		if c.UID != "" && c.UID != path_uid {
+			SendError(w, 400, "collection uid in body does not match the path")
+			return
+		}
+		c.UID = path_uid
 	}
 
 	if !core.ValidateName(c.Name) {
@@ -23,46 +32,53 @@ func (api *Api) CreateOrUpdateCollection(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	existing_collection, err := api.Repositories.CollectionRepo.GetCollectionByUserUIDAndName(c.UserUID, c.Name)
-	if err != nil {
-		SendError(w, 500, fmt.Sprintf("get existing collection error: %s", err))
-		return
-	}
-	if existing_collection != nil {
-		SendError(w, 405, fmt.Sprintf("collection with name '%s' already exists", c.Name))
-		return
-	}
+	// the collection always belongs to the caller, the user_uid in the body is ignored
+	user_uid := ctx.Claims.UserUID
 
+	var collection *types.Collection
 	if c.UID == "" {
 		// create
-		c.UserUID = ctx.Claims.UserUID
-		err = api.Repositories.CollectionRepo.CreateCollection(c)
-		Send(w, c, err)
+		collection = &types.Collection{UserUID: user_uid}
 	} else {
 		// update
-
-		// fetch existing collection
-		existing_collection, err = api.Repositories.CollectionRepo.GetCollectionByUID(c.UID)
+		collection, err = api.Repositories.CollectionRepo.GetCollectionByUID(c.UID)
 		if err != nil {
 			SendError(w, 500, fmt.Sprintf("get existing collection error (update): %s", err))
 			return
 		}
-		if existing_collection == nil {
+		if collection == nil {
 			SendError(w, 404, fmt.Sprintf("collection '%s' not found", c.UID))
 			return
 		}
-		if existing_collection.UserUID != ctx.Claims.UserUID {
-			SendError(w, 403, fmt.Sprintf("not allowed to modify collection '%s', owned by '%s'", c.UID, existing_collection.UserUID))
+		if collection.UserUID != user_uid {
+			SendError(w, 403, fmt.Sprintf("not allowed to modify collection '%s', owned by '%s'", c.UID, collection.UserUID))
 			return
 		}
-
-		// update allowed fields
-		existing_collection.Name = c.Name
-		existing_collection.Description = c.Description
-
-		err = api.Repositories.CollectionRepo.UpdateCollection(existing_collection)
-		Send(w, c, err)
 	}
+
+	if c.UID == "" || c.Name != collection.Name {
+		// new or renamed collection: the name has to be unique per user
+		existing_collection, err := api.Repositories.CollectionRepo.GetCollectionByUserUIDAndName(user_uid, c.Name)
+		if err != nil {
+			SendError(w, 500, fmt.Sprintf("get existing collection error: %s", err))
+			return
+		}
+		if existing_collection != nil {
+			SendError(w, 405, fmt.Sprintf("collection with name '%s' already exists", c.Name))
+			return
+		}
+	}
+
+	// update allowed fields
+	collection.Name = c.Name
+	collection.Description = c.Description
+
+	if c.UID == "" {
+		err = api.Repositories.CollectionRepo.CreateCollection(collection)
+	} else {
+		err = api.Repositories.CollectionRepo.UpdateCollection(collection)
+	}
+	Send(w, collection, err)
 }
 
 func (api *Api) DeleteCollection(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {

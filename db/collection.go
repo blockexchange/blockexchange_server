@@ -12,15 +12,15 @@ type CollectionRepository struct {
 }
 
 func (r *CollectionRepository) GetCollectionByUID(uid string) (*types.Collection, error) {
-	return FindSingle[types.Collection](r.g.Where(types.Collection{UID: uid}))
+	return FindSingle[types.Collection](r.g.Where("uid = ?", uid))
 }
 
 func (r *CollectionRepository) GetCollectionsByUserUID(user_uid string) ([]*types.Collection, error) {
-	return FindMulti[types.Collection](r.g.Where(types.Collection{UserUID: user_uid}))
+	return FindMulti[types.Collection](r.g.Where("user_uid = ?", user_uid))
 }
 
 func (r *CollectionRepository) GetCollectionByUserUIDAndName(user_uid, name string) (*types.Collection, error) {
-	return FindSingle[types.Collection](r.g.Where(types.Collection{UserUID: user_uid, Name: name}))
+	return FindSingle[types.Collection](r.g.Where("user_uid = ? and name = ?", user_uid, name))
 }
 
 func (r *CollectionRepository) CreateCollection(c *types.Collection) error {

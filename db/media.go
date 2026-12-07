@@ -46,7 +46,7 @@ func (r *MediaRepository) UpdateNodedefinition(nd *types.Nodedefinition) error {
 }
 
 func (r *MediaRepository) GetNodedefinitionByName(name string) (*types.Nodedefinition, error) {
-	return FindSingle[types.Nodedefinition](r.g.Where(types.Nodedefinition{Name: name}))
+	return FindSingle[types.Nodedefinition](r.g.Where("name = ?", name))
 }
 
 // returns the node definitions matching the given names, unknown names are skipped
@@ -106,7 +106,7 @@ func (r *MediaRepository) UpdateMediafile(mf *types.Mediafile) error {
 }
 
 func (r *MediaRepository) GetMediafileByName(name string) (*types.Mediafile, error) {
-	return FindSingle[types.Mediafile](r.g.Where(types.Mediafile{Name: name}))
+	return FindSingle[types.Mediafile](r.g.Where("name = ?", name))
 }
 
 // returns the media files matching the given names, unknown names are skipped

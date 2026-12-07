@@ -170,21 +170,39 @@ func (api Api) CreateSchema(w http.ResponseWriter, r *http.Request, ctx *SecureC
 	if !ctx.CheckPermission(w, types.JWTPermissionUpload) {
 		return
 	}
-	schema := types.Schema{}
-	err := json.NewDecoder(r.Body).Decode(&schema)
-	if SendIfError(w, err) {
+	req := types.Schema{}
+	err := json.NewDecoder(r.Body).Decode(&req)
+	if err != nil {
+		SendError(w, 400, fmt.Sprintf("json error: %s", err))
 		return
 	}
 
-	if !core.ValidateName(schema.Name) {
+	if !core.ValidateName(req.Name) {
 		SendError(w, 400, "Invalid schema name")
 		return
 	}
 
 	MAX_SIZE := 500
-	if schema.SizeX > MAX_SIZE || schema.SizeY > MAX_SIZE || schema.SizeZ > MAX_SIZE {
-		SendError(w, 400, fmt.Sprintf("Max side-length of %d nodes exceeded", MAX_SIZE))
+	if req.SizeX < 1 || req.SizeY < 1 || req.SizeZ < 1 || req.SizeX > MAX_SIZE || req.SizeY > MAX_SIZE || req.SizeZ > MAX_SIZE {
+		SendError(w, 400, fmt.Sprintf("Side-length has to be between 1 and %d nodes", MAX_SIZE))
 		return
+	}
+
+	if !api.checkCollectionOwner(w, req.CollectionUID, ctx.Claims.UserUID) {
+		return
+	}
+
+	// only take the fields a client may set, the rest (uid, stats, complete flag, ...) is managed by the server
+	schema := types.Schema{
+		Name:             req.Name,
+		Description:      req.Description,
+		ShortDescription: req.ShortDescription,
+		License:          req.License,
+		CDBCollection:    req.CDBCollection,
+		CollectionUID:    req.CollectionUID,
+		SizeX:            req.SizeX,
+		SizeY:            req.SizeY,
+		SizeZ:            req.SizeZ,
 	}
 
 	// remove incomplete schema with same name if it exists
@@ -253,6 +271,11 @@ func (api Api) UpdateSchema(w http.ResponseWriter, r *http.Request, ctx *SecureC
 		SendErrorResponse(w, http.StatusBadRequest, &types.SchemaUpdateError{
 			NameTaken: true,
 		})
+		return
+	}
+
+	// the collection has to belong to the owner of the schema (also if an admin edits it)
+	if !api.checkCollectionOwner(w, updated_schema.CollectionUID, schema.UserUID) {
 		return
 	}
 

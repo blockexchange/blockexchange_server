@@ -365,3 +365,98 @@ func TestGetSchemaMtimesLongPollDisconnect(t *testing.T) {
 	assert.Equal(t, 0, w.Body.Len())
 	assert.Equal(t, 0, a.SchemaChanges.Count())
 }
+
+func TestSchemaCreateServerManagedFields(t *testing.T) {
+	api := NewTestApi(t)
+	user := testutils.CreateUser(api.UserRepo, t, nil)
+	other := testutils.CreateUser(api.UserRepo, t, nil)
+	other_collection := &types.Collection{UserUID: other.UID, Name: testutils.CreateName(10)}
+	assert.NoError(t, api.CollectionRepo.CreateCollection(other_collection))
+	own_collection := &types.Collection{UserUID: user.UID, Name: testutils.CreateName(10)}
+	assert.NoError(t, api.CollectionRepo.CreateCollection(own_collection))
+
+	call := func(schema *types.Schema) *httptest.ResponseRecorder {
+		w, r := testutils.CreatePOSTRequest(t, nil, schema)
+		loginWithPermissions(t, r, user, uiPermissions...)
+		api.Secure(api.CreateSchema)(w, r)
+		return w
+	}
+
+	// stats, complete flag and uid are ignored
+	uid := uuid.NewString()
+	w := call(&types.Schema{
+		UID:       uid,
+		Name:      testutils.CreateName(10),
+		SizeX:     16,
+		SizeY:     16,
+		SizeZ:     16,
+		License:   "CC0",
+		Complete:  true,
+		Downloads: 1000,
+		Views:     1000,
+		Stars:     1000,
+		UserUID:   other.UID,
+	})
+	assert.Equal(t, 200, w.Result().StatusCode)
+	res := &types.Schema{}
+	assert.NoError(t, json.Unmarshal(w.Body.Bytes(), res))
+	stored, err := api.SchemaRepo.GetSchemaByUID(res.UID)
+	assert.NoError(t, err)
+	assert.NotEqual(t, uid, stored.UID)
+	assert.Equal(t, user.UID, stored.UserUID)
+	assert.False(t, stored.Complete)
+	assert.Equal(t, 0, stored.Downloads)
+	assert.Equal(t, 0, stored.Views)
+	assert.Equal(t, 0, stored.Stars)
+	assert.Equal(t, "CC0", stored.License)
+
+	// invalid sizes
+	for _, size := range []int{0, -1, 501} {
+		w = call(&types.Schema{Name: testutils.CreateName(10), SizeX: 16, SizeY: size, SizeZ: 16})
+		assert.Equal(t, 400, w.Result().StatusCode, size)
+	}
+
+	// collection of another user
+	w = call(&types.Schema{Name: testutils.CreateName(10), SizeX: 16, SizeY: 16, SizeZ: 16, CollectionUID: &other_collection.UID})
+	assert.Equal(t, 403, w.Result().StatusCode)
+
+	// own collection
+	w = call(&types.Schema{Name: testutils.CreateName(10), SizeX: 16, SizeY: 16, SizeZ: 16, CollectionUID: &own_collection.UID})
+	assert.Equal(t, 200, w.Result().StatusCode)
+}
+
+func TestSchemaUpdateCollectionOwner(t *testing.T) {
+	api := NewTestApi(t)
+	user := testutils.CreateUser(api.UserRepo, t, nil)
+	other := testutils.CreateUser(api.UserRepo, t, nil)
+	other_collection := &types.Collection{UserUID: other.UID, Name: testutils.CreateName(10)}
+	assert.NoError(t, api.CollectionRepo.CreateCollection(other_collection))
+	own_collection := &types.Collection{UserUID: user.UID, Name: testutils.CreateName(10)}
+	assert.NoError(t, api.CollectionRepo.CreateCollection(own_collection))
+	schema := testutils.CreateSchema(api.SchemaRepo, t, user, &types.Schema{Name: testutils.CreateName(10)})
+
+	call := func(collection_uid *string) *httptest.ResponseRecorder {
+		update := *schema
+		update.CollectionUID = collection_uid
+		w, r := testutils.CreatePOSTRequest(t, map[string]string{"schema_uid": schema.UID}, update)
+		loginWithPermissions(t, r, user, uiPermissions...)
+		api.Secure(api.UpdateSchema)(w, r)
+		return w
+	}
+
+	w := call(&other_collection.UID)
+	assert.Equal(t, 403, w.Result().StatusCode)
+	stored, err := api.SchemaRepo.GetSchemaByUID(schema.UID)
+	assert.NoError(t, err)
+	assert.Nil(t, stored.CollectionUID)
+
+	missing := uuid.NewString()
+	w = call(&missing)
+	assert.Equal(t, 400, w.Result().StatusCode)
+
+	w = call(&own_collection.UID)
+	assert.Equal(t, 200, w.Result().StatusCode)
+	stored, err = api.SchemaRepo.GetSchemaByUID(schema.UID)
+	assert.NoError(t, err)
+	assert.Equal(t, own_collection.UID, *stored.CollectionUID)
+}

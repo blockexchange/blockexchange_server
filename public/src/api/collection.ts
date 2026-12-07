@@ -10,7 +10,7 @@ export const create_collection = (c: Collection) => fetch_json<Collection>(`/api
 	body: JSON.stringify(c)
 });
 
-export const update_collection = (c: Collection) => fetch_json<Collection>(`/api/collection`, {
+export const update_collection = (c: Collection) => fetch_json<Collection>(`/api/collection/${c.uid}`, {
 	method: "PUT",
 	body: JSON.stringify(c)
 });

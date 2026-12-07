@@ -14,14 +14,14 @@ type SchemaScreenshotRepository struct {
 }
 
 func (r *SchemaScreenshotRepository) GetByUID(uid string) (*types.SchemaScreenshot, error) {
-	return FindSingle[types.SchemaScreenshot](r.g.Where(types.SchemaScreenshot{UID: uid}))
+	return FindSingle[types.SchemaScreenshot](r.g.Where("uid = ?", uid))
 }
 
 // GetAllBySchemaUID returns the screenshots of the schema without the image data, in display order
 func (r *SchemaScreenshotRepository) GetAllBySchemaUID(schema_uid string) ([]*types.SchemaScreenshot, error) {
 	list, err := FindMulti[types.SchemaScreenshot](r.g.
 		Select("uid", "schema_uid", "kind", "created", "type", "title").
-		Where(types.SchemaScreenshot{SchemaUID: schema_uid}))
+		Where("schema_uid = ?", schema_uid))
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +30,7 @@ func (r *SchemaScreenshotRepository) GetAllBySchemaUID(schema_uid string) ([]*ty
 }
 
 func (r *SchemaScreenshotRepository) GetBySchemaUIDAndKind(schema_uid string, kind types.SchemaScreenshotKind) (*types.SchemaScreenshot, error) {
-	return FindSingle[types.SchemaScreenshot](r.g.Where(types.SchemaScreenshot{SchemaUID: schema_uid, Kind: kind}))
+	return FindSingle[types.SchemaScreenshot](r.g.Where("schema_uid = ? and kind = ?", schema_uid, kind))
 }
 
 // Save creates or replaces the screenshot of the schema and kind, the screenshot gets a new uid

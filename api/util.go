@@ -2,6 +2,7 @@ package api
 
 import (
 	"blockexchange/types"
+	"fmt"
 	"net/http"
 	"strconv"
 )
@@ -48,4 +49,26 @@ func (api *Api) loadOwnedSchema(w http.ResponseWriter, ctx *SecureContext, schem
 	}
 
 	return schema
+}
+
+// checks that the collection exists and belongs to the given user, a nil uid (no collection) is always allowed.
+// Writes the error response and returns false otherwise.
+func (api *Api) checkCollectionOwner(w http.ResponseWriter, collection_uid *string, user_uid string) bool {
+	if collection_uid == nil {
+		return true
+	}
+	c, err := api.CollectionRepo.GetCollectionByUID(*collection_uid)
+	if err != nil {
+		SendError(w, http.StatusInternalServerError, err.Error())
+		return false
+	}
+	if c == nil {
+		SendError(w, http.StatusBadRequest, fmt.Sprintf("collection not found: '%s'", *collection_uid))
+		return false
+	}
+	if c.UserUID != user_uid {
+		SendError(w, http.StatusForbidden, "the collection belongs to another user")
+		return false
+	}
+	return true
 }

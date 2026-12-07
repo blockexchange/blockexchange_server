@@ -16,11 +16,11 @@ func (r *SkyboxRepository) GetAll() ([]*types.Skybox, error) {
 }
 
 func (r *SkyboxRepository) GetByUID(uid string) (*types.Skybox, error) {
-	return FindSingle[types.Skybox](r.g.Where(types.Skybox{UID: uid}))
+	return FindSingle[types.Skybox](r.g.Where("uid = ?", uid))
 }
 
 func (r *SkyboxRepository) GetByName(name string) (*types.Skybox, error) {
-	return FindSingle[types.Skybox](r.g.Where(types.Skybox{Name: name}))
+	return FindSingle[types.Skybox](r.g.Where("name = ?", name))
 }
 
 func (r *SkyboxRepository) Create(s *types.Skybox) error {

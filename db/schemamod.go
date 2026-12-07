@@ -11,7 +11,7 @@ type SchemaModRepository struct {
 }
 
 func (r *SchemaModRepository) GetSchemaModsBySchemaUID(schema_uid string) ([]*types.SchemaMod, error) {
-	return FindMulti[types.SchemaMod](r.g.Where(types.SchemaMod{SchemaUID: schema_uid}))
+	return FindMulti[types.SchemaMod](r.g.Where("schema_uid = ?", schema_uid))
 }
 
 func (r *SchemaModRepository) GetSchemaModCount() ([]*types.SchemaModCount, error) {

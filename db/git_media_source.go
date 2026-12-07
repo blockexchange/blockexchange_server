@@ -12,7 +12,7 @@ type GitMediaSourceRepository struct {
 }
 
 func (r *GitMediaSourceRepository) GetByID(id string) (*types.GitMediaSource, error) {
-	return FindSingle[types.GitMediaSource](r.g.Where(types.GitMediaSource{ID: id}))
+	return FindSingle[types.GitMediaSource](r.g.Where("id = ?", id))
 }
 
 func (r *GitMediaSourceRepository) GetAll() ([]*types.GitMediaSource, error) {
