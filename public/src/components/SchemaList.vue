@@ -2,7 +2,7 @@
 import format_size from "../util/format_size";
 import EmptyState from "./EmptyState.vue";
 import CopyUidButton from "./CopyUidButton.vue";
-import type { Schema, SchemaSearchResponse } from "../api/types";
+import type { SchemaSearchResponse } from "../api/types";
 
 withDefaults(defineProps<{
 	list: SchemaSearchResponse[];
@@ -17,7 +17,9 @@ defineSlots<{
 	empty?(): unknown;
 }>();
 
-const preview_src = (schema: Schema) => '/api/schema/' + schema.uid + '/screenshot?height=240&width=360';
+// the preview uid makes the url immutable, a re-render changes it
+const preview_src = (entry: SchemaSearchResponse) => '/api/schema/' + entry.schema.uid + '/screenshot?height=240&width=360'
+	+ (entry.preview_uid ? '&v=' + entry.preview_uid : '');
 const schema_link = (entry: SchemaSearchResponse) => '/schema/' + entry.username + '/' + entry.schema.name;
 </script>
 
@@ -32,7 +34,7 @@ const schema_link = (entry: SchemaSearchResponse) => '/schema/' + entry.username
 	<div class="bx-schema-grid" v-else>
 		<article class="card bx-schema-card position-relative" :key="entry.schema.uid" v-for="entry in list">
 			<div class="bx-thumb">
-				<img :src="preview_src(entry.schema)" :alt="'Preview of ' + entry.schema.name" loading="lazy"/>
+				<img :src="preview_src(entry)" :alt="'Preview of ' + entry.schema.name" loading="lazy"/>
 			</div>
 			<div class="card-body pb-2">
 				<div class="d-flex justify-content-between align-items-start gap-2">

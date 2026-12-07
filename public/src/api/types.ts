@@ -233,6 +233,8 @@ export interface SchemaSearchResponse {
 	mods: string[];
 	// has a game dependency: everyone can play it online (read-only)
 	playable: boolean;
+	// uid of the default preview, versions the preview url, null without a preview
+	preview_uid: string | null;
 }
 
 export interface SchemaModCount {

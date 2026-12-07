@@ -168,9 +168,24 @@ func (api *Api) GetSchemaPartChunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// optional schema mtime in the url ("?mtime="): every part change bumps the schema mtime,
+	// so a chunk url with the current mtime of a complete schema never changes its content
+	immutable := false
+	if mtime := r.URL.Query().Get("mtime"); mtime != "" {
+		schema, err := api.SchemaRepo.GetSchemaByUID(schema_uid)
+		if SendIfError(w, err) {
+			return
+		}
+		// incomplete schemas (uploads / imports in progress) get parts without a mtime bump
+		immutable = schema != nil && schema.Complete && strconv.FormatInt(schema.Mtime, 10) == mtime
+	}
+
 	// the range is inclusive, stop before the next chunk
 	to_pos_offset := SchemaPartChunkSize - 1
 	schemaparts, err := api.SchemaPartRepo.GetBySchemaUIDAndRange(schema_uid, x, y, z, x+to_pos_offset, y+to_pos_offset, z+to_pos_offset)
+	if err == nil && immutable {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	}
 	if err == nil && schemaparts == nil {
 		w.WriteHeader(http.StatusNoContent)
 	} else {

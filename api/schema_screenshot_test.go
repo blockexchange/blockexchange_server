@@ -66,6 +66,17 @@ func TestSchemaScreenshots(t *testing.T) {
 	assert.Equal(t, 10, img.Bounds().Dx())
 	assert.Equal(t, 5, img.Bounds().Dy())
 
+	assert.NotContains(t, w.Header().Get("Cache-Control"), "immutable")
+
+	// versioned with the current uid: immutable, a stale uid isn't
+	w = get(a.GetSchemaScreenshot, "http://x?width=10&height=10&v="+iso.UID, map[string]string{"schema_uid": schema.UID})
+	assert.Equal(t, 200, w.Code)
+	assert.Contains(t, w.Header().Get("Cache-Control"), "immutable")
+	w = get(a.GetSchemaScreenshot, "http://x?kind=map&v="+m.UID, map[string]string{"schema_uid": schema.UID})
+	assert.Contains(t, w.Header().Get("Cache-Control"), "immutable")
+	w = get(a.GetSchemaScreenshot, "http://x?v="+m.UID, map[string]string{"schema_uid": schema.UID})
+	assert.NotContains(t, w.Header().Get("Cache-Control"), "immutable")
+
 	w = get(a.GetSchemaScreenshot, "http://x?kind=blah", map[string]string{"schema_uid": schema.UID})
 	assert.Equal(t, 400, w.Code)
 	w = get(a.GetSchemaScreenshot, "http://x?kind=iso_90", map[string]string{"schema_uid": schema.UID})

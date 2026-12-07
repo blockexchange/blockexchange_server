@@ -44,7 +44,8 @@ func (api Api) GetScreenshotByID(w http.ResponseWriter, r *http.Request) {
 var screenshot_cache = expirable.NewLRU[string, []byte](1000, nil, time.Hour*1)
 
 // returns the preview of the given kind (query param "kind", default: types.DefaultSchemaScreenshotKind),
-// optionally resized to fit into "width" x "height"
+// optionally resized to fit into "width" x "height".
+// with the uid of the current preview in "v" the url is immutable (a re-render gets a new uid)
 func (api Api) GetSchemaScreenshot(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	schema_uid := vars["schema_uid"]
@@ -65,6 +66,11 @@ func (api Api) GetSchemaScreenshot(w http.ResponseWriter, r *http.Request) {
 	if screenshot == nil {
 		SendError(w, 404, "no screenshot found")
 		return
+	}
+
+	cache_control := "max-age=1800" // 30 minutes clientside cache
+	if r.URL.Query().Get("v") == screenshot.UID {
+		cache_control = "public, max-age=31536000, immutable"
 	}
 
 	if r.URL.Query().Get("height") != "" {
@@ -102,14 +108,14 @@ func (api Api) GetSchemaScreenshot(w http.ResponseWriter, r *http.Request) {
 			screenshot_cache.Add(cache_key, data)
 		}
 
-		w.Header().Set("Cache-Control", "max-age=1800") // 30 minutes clientside cache
+		w.Header().Set("Cache-Control", cache_control)
 		w.Header().Set("Content-Type", "image/png")
 		w.Write(data)
 		return
 	}
 
 	w.Header().Set("Content-Type", screenshot.Type)
-	w.Header().Set("Cache-Control", "max-age=1800")
+	w.Header().Set("Cache-Control", cache_control)
 	w.WriteHeader(200)
 	w.Write(screenshot.Data)
 }

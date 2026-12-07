@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/assert"
 )
@@ -225,6 +226,44 @@ func TestGetSchemaPartChunk(t *testing.T) {
 	// unaligned chunk positions are rejected
 	assert.Equal(t, 400, request_chunk(64).Result().StatusCode)
 	assert.Equal(t, 400, request_chunk(16).Result().StatusCode)
+}
+
+func TestGetSchemaPartChunkCaching(t *testing.T) {
+	api := NewTestApi(t)
+	user := testutils.CreateUser(api.UserRepo, t, nil)
+	schema := testutils.CreateSchema(api.SchemaRepo, t, user, &types.Schema{
+		UID:   uuid.NewString(),
+		Name:  testutils.CreateName(10),
+		Mtime: 1000,
+	})
+	testutils.CreateSchemaPart(api.SchemaPartRepo, t, schema, nil)
+
+	cache_control := func(x int, query string) string {
+		r := httptest.NewRequest("GET", "http://x"+query, nil)
+		w := httptest.NewRecorder()
+		r = mux.SetURLVars(r, map[string]string{
+			"schema_uid": schema.UID,
+			"x":          strconv.Itoa(x),
+			"y":          "0",
+			"z":          "0",
+		})
+		api.GetSchemaPartChunk(w, r)
+		assert.Contains(t, []int{200, 204}, w.Code)
+		return w.Header().Get("Cache-Control")
+	}
+
+	// incomplete: parts may still change without a mtime bump
+	assert.Equal(t, "", cache_control(0, "?mtime=1000"))
+
+	schema.Complete = true
+	assert.NoError(t, api.SchemaRepo.UpdateSchema(schema))
+
+	// current mtime: immutable, also the empty chunks
+	assert.Contains(t, cache_control(0, "?mtime=1000"), "immutable")
+	assert.Contains(t, cache_control(80, "?mtime=1000"), "immutable")
+	// stale or missing mtime: not cached
+	assert.Equal(t, "", cache_control(0, "?mtime=999"))
+	assert.Equal(t, "", cache_control(0, ""))
 }
 
 func TestPatchSchemaPart(t *testing.T) {

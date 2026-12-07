@@ -223,6 +223,7 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 		"array(select sm.mod_name from schemamod sm where sm.schema_uid = uid)::text[]",
 		"array(select t.name from schematag st join tag t on t.uid = st.tag_uid  where st.schema_uid = s.uid)",
 		"exists(select 1 from schema_mod_dependency d where d.schema_uid = s.uid and d.mod_type = 'game')",
+		fmt.Sprintf("(select ss.uid::text from schema_screenshot ss where ss.schema_uid = s.uid and ss.kind = '%s')", types.DefaultSchemaScreenshotKind),
 	}
 	query.WriteString(fmt.Sprintf("select %s", strings.Join(fields, ",")))
 	params := r.buildWhereQuery(&query, search, true)
@@ -267,6 +268,7 @@ func (r *SchemaSearchRepository) Search(search *types.SchemaSearchRequest) ([]*t
 			pq.Array(&e.Mods),
 			pq.Array(&e.Tags),
 			&e.Playable,
+			&e.PreviewUID,
 		)
 
 		if err != nil {

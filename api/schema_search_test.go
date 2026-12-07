@@ -54,6 +54,7 @@ func TestSearchSchema(t *testing.T) {
 	assert.Equal(t, 1, len(search_result[0].Mods))
 	assert.Equal(t, "default", search_result[0].Mods[0])
 	assert.False(t, search_result[0].Playable)
+	assert.Nil(t, search_result[0].PreviewUID)
 
 	// playable with a game dependency (mods alone aren't enough)
 	search := func() *types.SchemaSearchResponse {
@@ -73,6 +74,12 @@ func TestSearchSchema(t *testing.T) {
 		SchemaUID: schema.UID, ModType: types.SchemaModDependencyTypeGame, GitURL: "https://github.com/luanti-org/minetest_game",
 	}))
 	assert.True(t, search().Playable)
+
+	// uid of the default preview, other kinds don't count
+	testutils.CreateSchemaScreenshot(*api.SchemaScreenshotRepo, t, &schema, &types.SchemaScreenshot{Kind: types.SchemaScreenshotKindMap, Type: "image/png", Data: pngData(t, 4, 4)})
+	assert.Nil(t, search().PreviewUID)
+	preview := testutils.CreateSchemaScreenshot(*api.SchemaScreenshotRepo, t, &schema, &types.SchemaScreenshot{Type: "image/png", Data: pngData(t, 4, 4)})
+	assert.Equal(t, preview.UID, *search().PreviewUID)
 }
 
 func TestSearchStarredSchema(t *testing.T) {

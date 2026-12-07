@@ -21,6 +21,8 @@ type SchemaSearchResponse struct {
 	Mods           []string `json:"mods"`
 	// has a game dependency: everyone can play it online (luanti wasm client)
 	Playable bool `json:"playable"`
+	// uid of the default preview (DefaultSchemaScreenshotKind), versions the preview urls, nil without a preview
+	PreviewUID *string `json:"preview_uid"`
 }
 
 type SchemaSearchRequest struct {
@@ -50,8 +52,8 @@ type SchemaSearchRequest struct {
 	// y size
 	MinHeight *int `json:"min_height"`
 	MaxHeight *int `json:"max_height"`
-	Limit          *int    `json:"limit"`
-	Offset         *int    `json:"offset"`
+	Limit     *int `json:"limit"`
+	Offset    *int `json:"offset"`
 	// only schematics starred by this user, set server-side from the token (stars are private)
 	StarredByUserUID *string `json:"-"`
 }

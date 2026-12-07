@@ -178,7 +178,7 @@ export function create_schema_viewer_options(schema: Schema, listener: SchemaVie
 		const key = pos_key(x, y, z);
 		let p = chunks.get(key);
 		if (!p) {
-			p = get_schemapart_chunk(schema.uid, x, y, z)
+			p = get_schemapart_chunk(schema.uid, schema.mtime, x, y, z)
 				.then(list => list.forEach(part => parts.set(pos_key(part.offset_x, part.offset_y, part.offset_z), part)))
 				.catch(e => {
 					// retry on the next request
