@@ -14,11 +14,18 @@ import (
 const maxAccessTokenLifetime = (10*365 + 3) * 24 * time.Hour
 
 func (api *Api) GetAccessTokens(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
+	// access tokens are managed in the ui only, a mod token must not create or list new ones
+	if !ctx.CheckPermission(w, types.JWTPermissionManagement) {
+		return
+	}
 	list, err := api.AccessTokenRepo.GetAccessTokensByUserUID(ctx.Claims.UserUID)
 	Send(w, list, err)
 }
 
 func (api *Api) CreateAccessToken(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
+	if !ctx.CheckPermission(w, types.JWTPermissionManagement) {
+		return
+	}
 	at := &types.AccessToken{}
 	err := json.NewDecoder(r.Body).Decode(at)
 	if SendIfError(w, err) {
@@ -42,6 +49,9 @@ func (api *Api) CreateAccessToken(w http.ResponseWriter, r *http.Request, ctx *S
 }
 
 func (api *Api) DeleteAccessToken(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
+	if !ctx.CheckPermission(w, types.JWTPermissionManagement) {
+		return
+	}
 	vars := mux.Vars(r)
 	err := api.AccessTokenRepo.RemoveAccessToken(vars["id"], ctx.Claims.UserUID)
 	Send(w, true, err)

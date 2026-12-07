@@ -58,10 +58,23 @@ func (api *Api) GetLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !c.HasPermission(types.JWTPermissionManagement) {
+		// mod token (from an access token): return the claims as they are, it must never be renewed or
+		// turned into a ui token (that would outlive the access token and add the management/admin permissions)
+		Send(w, c, nil)
+		return
+	}
+
 	if r.URL.Query().Get("renew") == "true" || c.ExpiresAt.Before(time.Now().Add(1*time.Hour)) {
 		// renew claims
 		user, err := api.UserRepo.GetUserByUID(c.UserUID)
 		if SendIfError(w, err) {
+			return
+		}
+		if user == nil {
+			// user removed in the meantime
+			api.core.RemoveClaims(w)
+			SendError(w, http.StatusUnauthorized, "user not found")
 			return
 		}
 		dur := time.Duration(7 * 24 * time.Hour)

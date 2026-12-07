@@ -85,26 +85,39 @@ func (api *Api) SearchUsers(w http.ResponseWriter, r *http.Request) {
 	Send(w, result, nil)
 }
 
+// checks that the caller may change the account of the given user: the user itself or an admin, with a ui token.
+// Writes the error response and returns false otherwise.
+func checkUserAccess(w http.ResponseWriter, ctx *SecureContext, user_uid string, msg string) bool {
+	// account changes need a ui (management) token, mod tokens from an access token only upload schematics
+	if !ctx.CheckPermission(w, types.JWTPermissionManagement) {
+		return false
+	}
+	if !ctx.HasPermission(types.JWTPermissionAdmin) && ctx.Claims.UserUID != user_uid {
+		SendError(w, 403, msg)
+		return false
+	}
+	return true
+}
+
 // save changed user (name, permissions)
 func (api *Api) SaveUser(w http.ResponseWriter, r *http.Request, ctx *SecureContext) {
 	vars := mux.Vars(r)
 	user_uid := vars["user_uid"]
 	claims := ctx.Claims
 
-	sent_user := &types.User{}
-	err := json.NewDecoder(r.Body).Decode(sent_user)
-	if err != nil {
-		SendError(w, 500, fmt.Sprintf("user decode error: %s", err.Error()))
-		return
-	}
-	if sent_user.UID == "" {
-		SendError(w, 500, "no id")
+	// authorize the user that gets changed (from the path), not the uid in the body
+	if !checkUserAccess(w, ctx, user_uid, fmt.Sprintf("not authorized to change user '%s'", user_uid)) {
 		return
 	}
 
-	// check if the requested user is the same
-	if !claims.HasPermission(types.JWTPermissionAdmin) && sent_user.UID != claims.UserUID {
-		SendError(w, 403, fmt.Sprintf("not authorized to get user '%s'", user_uid))
+	sent_user := &types.User{}
+	err := json.NewDecoder(r.Body).Decode(sent_user)
+	if err != nil {
+		SendError(w, 400, fmt.Sprintf("user decode error: %s", err.Error()))
+		return
+	}
+	if sent_user.UID != "" && sent_user.UID != user_uid {
+		SendError(w, 400, "user uid in body does not match the path")
 		return
 	}
 
@@ -154,6 +167,10 @@ func (api *Api) ChangePassword(w http.ResponseWriter, r *http.Request, ctx *Secu
 	vars := mux.Vars(r)
 	user_uid := vars["user_uid"]
 
+	if !checkUserAccess(w, ctx, user_uid, "unauthorized to change the password of another user") {
+		return
+	}
+
 	chpwd := &types.ChangePassword{}
 	err := json.NewDecoder(r.Body).Decode(chpwd)
 	if err != nil {
@@ -166,14 +183,13 @@ func (api *Api) ChangePassword(w http.ResponseWriter, r *http.Request, ctx *Secu
 		return
 	}
 
-	if !ctx.HasPermission(types.JWTPermissionAdmin) && ctx.Claims.UserUID != user_uid {
-		SendError(w, 403, "unauthorized to change the password of another user")
-		return
-	}
-
 	user, err := api.UserRepo.GetUserByUID(user_uid)
 	if err != nil {
 		SendError(w, 500, fmt.Sprintf("get user error: %s", err.Error()))
+		return
+	}
+	if user == nil {
+		SendError(w, 404, fmt.Sprintf("user not found: %s", user_uid))
 		return
 	}
 
@@ -207,6 +223,10 @@ func (api *Api) UnlinkOauth(w http.ResponseWriter, r *http.Request, ctx *SecureC
 	vars := mux.Vars(r)
 	user_uid := vars["user_uid"]
 
+	if !checkUserAccess(w, ctx, user_uid, "unauthorized to unlink another user") {
+		return
+	}
+
 	chpwd := &types.ChangePassword{}
 	err := json.NewDecoder(r.Body).Decode(chpwd)
 	if err != nil {
@@ -219,14 +239,13 @@ func (api *Api) UnlinkOauth(w http.ResponseWriter, r *http.Request, ctx *SecureC
 		return
 	}
 
-	if !ctx.HasPermission(types.JWTPermissionAdmin) && ctx.Claims.UserUID != user_uid {
-		SendError(w, 403, "unauthorized to unlink another user")
-		return
-	}
-
 	user, err := api.UserRepo.GetUserByUID(user_uid)
 	if err != nil {
 		SendError(w, 500, fmt.Sprintf("get user error: %s", err.Error()))
+		return
+	}
+	if user == nil {
+		SendError(w, 404, fmt.Sprintf("user not found: %s", user_uid))
 		return
 	}
 
@@ -252,8 +271,7 @@ func (api *Api) SetUserBio(w http.ResponseWriter, r *http.Request, ctx *SecureCo
 	vars := mux.Vars(r)
 	user_uid := vars["user_uid"]
 
-	if !ctx.HasPermission(types.JWTPermissionAdmin) && ctx.Claims.UserUID != user_uid {
-		SendError(w, 403, "unauthorized to change the bio of another user")
+	if !checkUserAccess(w, ctx, user_uid, "unauthorized to change the bio of another user") {
 		return
 	}
 
