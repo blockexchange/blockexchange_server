@@ -14,6 +14,11 @@ IRC: [#bx on Libera Chat](https://web.libera.chat/#bx) (ircs://irc.libera.chat:6
 
 Corresponding mod and more information: https://github.com/blockexchange/blockexchange
 
+## Architecture
+
+A single Go binary serves the REST API for the Luanti mod and the webapp, the embedded Vue 3 webapp, and the Luanti wasm client, backed by PostgreSQL.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the architecture diagram and a description of the components, and [AGENTS.md](AGENTS.md) for development conventions.
+
 # Running
 
 ## Requirements
@@ -108,11 +113,11 @@ docker-compose up -d postgres
 # start the blockexchange server
 docker-compose up -d blockexchange
 
-# start the minetest server
-docker-compose up -d minetest
+# start the luanti server
+docker-compose up -d luanti
 ```
 
-The blockexchange UI is at http://127.0.0.1:8080 and the minetest server is reachable via 127.0.0.1:30000
+The blockexchange UI is at http://127.0.0.1:8080 and the luanti server is reachable via 127.0.0.1:30000 (udp)
 
 ## Serialized mapblock format
 
