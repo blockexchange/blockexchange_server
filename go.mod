@@ -25,7 +25,7 @@ require (
 	github.com/sirupsen/logrus v1.10.2
 	github.com/stretchr/testify v1.12.1
 	github.com/vearutop/statigz v1.5.0
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/sync v0.25.0
 	gorm.io/driver/postgres v1.6.3
 	gorm.io/gorm v1.31.2
