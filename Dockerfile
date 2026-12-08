@@ -15,7 +15,7 @@ RUN go vet && \
 	go test ./... && \
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build .
 
-FROM alpine:3.24.4
+FROM alpine:3.25.0
 # git is needed to fetch the mod dependencies for the wasm packs
 RUN apk add --no-cache git ca-certificates
 COPY --from=go-app /data/blockexchange /
