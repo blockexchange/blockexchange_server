@@ -1,4 +1,4 @@
-FROM node:26.13.1-alpine as node-app
+FROM node:26.15.1-alpine as node-app
 WORKDIR /public
 COPY /public/package-lock.json /public/package.json ./
 RUN npm ci
